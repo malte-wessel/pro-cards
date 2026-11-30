@@ -2,7 +2,7 @@
 
 ## 3.3.0 – Schedules and pop-ups
 
-_Beta_
+_2026-11-30_
 
 ### What's new
 
