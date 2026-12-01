@@ -46,6 +46,22 @@ const OTHER_DOMAINS = new Set([
   "valve",
   "humidifier",
 ]);
+// what a device is, by its entities' domains: its first one here stands for it (a robot, not the
+// switches of its dock settings; an air conditioner, not its whisper mode)
+const DEVICE_RANK = [
+  "vacuum",
+  "lawn_mower",
+  "media_player",
+  "climate",
+  "water_heater",
+  "humidifier",
+  "fan",
+  "lock",
+  "valve",
+  "cover",
+  "light",
+  "switch",
+];
 // the thermostats that wrap others (their own climate stands for the room)
 const WRAPPERS = new Set([
   "better_thermostat",
@@ -55,8 +71,10 @@ const WRAPPERS = new Set([
 ]);
 // integrations whose climate is a room's, not a valve's
 const ROOM_PLATFORMS = new Set(["tado", "homematicip_cloud", "netatmo", "bosch_shc"]);
-// an appliance's door is no opening of the room
-const APPLIANCE_DOOR = /refrigerator|freezer|fridge|cooler/;
+// what a door or window contact has beside its opening (a battery, a temperature, an identify
+// button, its firmware): an opening on a device with anything else (a fridge's temperatures, a
+// relay's switch, a garage door's cover) is that device's own door, not one of the room
+const CONTACT_DOMAINS = new Set(["binary_sensor", "sensor", "button", "update"]);
 const HEATING_POWER = /heating_power|^heating$|pi_heating_demand|valve_position/;
 
 const DEFAULT_ICON = "mdi:texture-box";
@@ -118,7 +136,15 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
 
   // ----- scenes, and the select that says which of them runs (on the room light's device)
   const nameOf = (id: string) => String(entry(id)?.name ?? st(id)?.attributes?.friendly_name ?? id);
-  const scenes = of("scene").sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  // (a Hue room's own scenes: those on the room light's device, not a zone's in the same area; and
+  // the scenes on no device)
+  const lightDevice = light ? entry(light)?.device_id : null;
+  const allScenes = of("scene");
+  const ownScenes =
+    lightDevice && allScenes.some((id) => entry(id)?.device_id === lightDevice)
+      ? allScenes.filter((id) => !entry(id)?.device_id || entry(id)?.device_id === lightDevice)
+      : allScenes;
+  const scenes = ownScenes.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   const activeScene = light
     ? findInput(hass, deviceSiblings(hass, light), {
         domains: ["select"],
@@ -180,14 +206,21 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
       return sensors.filter((id) => dc(id) === "motion");
     }) ?? [];
 
-  // ----- windows and doors of the room (a label picks them where the user set one)
-  const windowLabel = index.options.labels.windows;
-  const windows = sensors.filter(
-    (id) =>
-      WINDOW_CLASSES.has(dc(id) ?? "") &&
-      !APPLIANCE_DOOR.test(entry(id)?.translation_key ?? "") &&
-      (!windowLabel || (entry(id)?.labels ?? []).includes(windowLabel)),
-  );
+  // ----- windows and doors of the room: the openings of door and window contacts
+  const contact = (id: string) => {
+    const device = entry(id)?.device_id;
+    return (device ? (index.byDevice.get(device) ?? []) : []).every(
+      (other) => !!entry(other)?.entity_category || CONTACT_DOMAINS.has(domainOf(other)),
+    );
+  };
+  const windows =
+    pick("windows", pins.windows, () =>
+      // (a group of them counts once: its members, not the group beside them)
+      filterGroupsWithListedMembers(
+        sensors.filter((id) => WINDOW_CLASSES.has(dc(id) ?? "") && contact(id)),
+        hass.states,
+      ),
+    ) ?? [];
 
   // ----- temperature: the pin, the area's own sensor, the climate's reading
   const temperature =
@@ -203,10 +236,41 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
             ? { entity: climate, attribute: "current_temperature" }
             : null;
 
-  // ----- the room's other devices
+  // ----- the room's other devices: one entity each, the one that says what the device is; a
+  // switch only where it is a plug (an outlet, or one that measures its power), not a relay
+  // behind a lamp or a setting of a device
   const used = new Set([...(light ? [light] : []), ...lights, ...covers]);
+  const deviceRank = (id: string) => {
+    const i = DEVICE_RANK.indexOf(domainOf(id));
+    return i === -1 ? DEVICE_RANK.length : i;
+  };
+  const main = (id: string) => {
+    const device = entry(id)?.device_id;
+    if (!device) return true;
+    const mine = (index.byDevice.get(device) ?? []).filter((o) => ids.includes(o));
+    return mine.every(
+      (o) =>
+        o === id || deviceRank(o) > deviceRank(id) || (deviceRank(o) === deviceRank(id) && o > id),
+    );
+  };
+  const plug = (id: string) => {
+    if (dc(id) === "outlet") return true;
+    const device = entry(id)?.device_id;
+    return (
+      !!device &&
+      (index.byDevice.get(device) ?? []).some(
+        (o) => domainOf(o) === "sensor" && ["power", "energy"].includes(dc(o) ?? ""),
+      )
+    );
+  };
   const others = filterGroupsWithListedMembers(
-    ids.filter((id) => OTHER_DOMAINS.has(domainOf(id)) && !used.has(id)),
+    ids.filter(
+      (id) =>
+        OTHER_DOMAINS.has(domainOf(id)) &&
+        !used.has(id) &&
+        main(id) &&
+        (domainOf(id) !== "switch" || plug(id)),
+    ),
     hass.states,
   );
 
@@ -233,10 +297,9 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
   };
 };
 
-// whether an area is left out: by the section's options, or by the hide label on the area itself
-// (which every section reads, the header too)
+// whether an area is left out (by the section's options)
 export const isHidden = (index: HomeIndex, area: AreaInfo) =>
-  !!index.options.rooms[area.id]?.hidden || area.labels.includes(index.options.labels.hide);
+  !!index.options.rooms[area.id]?.hidden;
 
 // whether an area makes a room on the dashboard: something to switch, to heat or to watch
 export const isRoom = (room: Room) =>
@@ -248,9 +311,10 @@ export const isRoom = (room: Room) =>
     room.presence.length
   );
 
-// the rooms of the house, in the order of the areas
-export const roomsOf = (index: HomeIndex): Room[] =>
+// the rooms of the house, in the order of the areas; `on` keeps the areas a section shows (a
+// floor's), so a section works out its own rooms only
+export const roomsOf = (index: HomeIndex, on: (area: AreaInfo) => boolean = () => true): Room[] =>
   index.areas
-    .filter((area) => !isHidden(index, area))
+    .filter((area) => on(area) && !isHidden(index, area))
     .map((area) => roomOf(index, area))
     .filter(isRoom);

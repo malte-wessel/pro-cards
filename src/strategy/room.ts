@@ -201,6 +201,8 @@ export const roomPopup = (hass: StrategyHass, room: Room): Config => {
     light.push(
       tile({
         entity: scene,
+        // (its own name: "Bright", not the room's name before it)
+        name: [{ type: "entity" }],
         control: false,
         status: false,
         secondary: false,
@@ -259,7 +261,11 @@ export const roomPopup = (hass: StrategyHass, room: Room): Config => {
     cards.push(heading(st(hass, "more"), "mdi:dots-horizontal"), {
       type: "custom:tile-group-card-pro",
       layout: "list",
-      tiles: room.others,
+      // (one that cannot be reached is left out while it cannot)
+      tiles: room.others.map((entity) => ({
+        entity,
+        visibility: [{ condition: "state", entity, state_not: "unavailable" }],
+      })),
       grid_options: { columns: "full" },
     });
 

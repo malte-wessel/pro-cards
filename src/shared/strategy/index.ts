@@ -1,8 +1,8 @@
 // The house as the registries describe it (pure), worked out once per generate: the floors and
 // areas in the order the user arranged them, and for each area the entities in it. An entity is
 // in its own area, else in its device's, else in its parent device's (a power strip's outlet).
-// Hidden entities, configuration and diagnostic entities, entities with the hide label and
-// entities without a state (not loaded) are in none.
+// Hidden entities, configuration and diagnostic entities and entities without a state (not loaded)
+// are in none.
 import { domainOf } from "../color.ts";
 import type { HomeAssistant } from "../ha.ts";
 import type { StrategyOptions } from "./options.ts";
@@ -24,7 +24,6 @@ export interface AreaInfo {
   name: string;
   icon: string | null;
   floor: string | null;
-  labels: string[];
   temperature: string | null;
 }
 
@@ -39,6 +38,8 @@ export interface HomeIndex {
   noArea: string[];
   // the devices that move around themselves (they have a device tracker: a car, a phone)
   tracked: Set<string>;
+  // device id → all its entities (hidden ones too)
+  byDevice: Map<string, string[]>;
 }
 
 // the area an entity is in: its own, else its device's, else its parent device's
@@ -53,7 +54,6 @@ export const areaOfEntity = (hass: StrategyHass, id: string): string | null => {
 };
 
 export const buildIndex = (hass: StrategyHass, options: StrategyOptions): HomeIndex => {
-  const hide = options.labels.hide;
   const floors: FloorInfo[] = Object.entries(hass.floors ?? {}).map(([id, f]) => ({
     id: f.floor_id ?? id,
     name: f.name ?? id,
@@ -64,22 +64,27 @@ export const buildIndex = (hass: StrategyHass, options: StrategyOptions): HomeIn
     name: a.name ?? id,
     icon: a.icon ?? null,
     floor: a.floor_id ?? null,
-    labels: a.labels ?? [],
     temperature: a.temperature_entity_id ?? null,
   }));
   const inArea = new Map<string, string[]>(areas.map((a) => [a.id, []]));
   const noArea: string[] = [];
   const tracked = new Set<string>();
+  const byDevice = new Map<string, string[]>();
   const ids = Object.keys(hass.entities ?? {}).sort();
   for (const id of ids) {
     const entry = hass.entities?.[id];
     if (!entry) continue;
-    if (domainOf(id) === "device_tracker" && entry.device_id) tracked.add(entry.device_id);
-    if (entry.hidden || entry.entity_category || entry.labels?.includes(hide)) continue;
+    if (entry.device_id) {
+      const list = byDevice.get(entry.device_id);
+      if (list) list.push(id);
+      else byDevice.set(entry.device_id, [id]);
+      if (domainOf(id) === "device_tracker") tracked.add(entry.device_id);
+    }
+    if (entry.hidden || entry.entity_category) continue;
     if (!hass.states[id]) continue;
     const area = areaOfEntity(hass, id);
     if (area) inArea.get(area)?.push(id);
     else noArea.push(id);
   }
-  return { hass, options, floors, areas, inArea, noArea, tracked };
+  return { hass, options, floors, areas, inArea, noArea, tracked, byDevice };
 };

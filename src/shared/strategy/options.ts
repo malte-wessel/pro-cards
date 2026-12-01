@@ -1,7 +1,7 @@
 // The strategy's options (pure): what the user writes beside `type`, checked once per generate.
-// The registries are the main settings (areas, floors, their order, icons, hidden entities); these
-// only say what they cannot: a room to leave out, and which entity plays a part where the rules
-// pick another.
+// The registries are the main settings (areas, floors, their order, icons, the entities hidden in
+// Home Assistant); these only say what they cannot: a room to leave out, and which entity plays a
+// part where the rules pick another.
 
 // one room's options, keyed by its area id
 export interface RoomOptions {
@@ -12,16 +12,13 @@ export interface RoomOptions {
   light?: string | false;
   climate?: string | false;
   presence?: string[] | false;
+  windows?: string[] | false;
   temperature?: string | false;
 }
 
 export interface StrategyOptions {
   rooms: Record<string, RoomOptions>;
-  // the label ids that hide an entity or an area, and that mark the windows that count
-  labels: { hide: string; windows: string | null };
 }
-
-export const HIDE_LABEL = "pro_cards_hide";
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -52,14 +49,14 @@ const room = (raw: unknown, where: string): RoomOptions => {
     } else if (key === "light") out.light = pin(v, here, ["light"]);
     else if (key === "climate") out.climate = pin(v, here, ["climate"]);
     else if (key === "temperature") out.temperature = pin(v, here, ["sensor", "climate"]);
-    else if (key === "presence") {
+    else if (key === "presence" || key === "windows") {
       const list = typeof v === "string" ? [v] : v;
-      if (list === false) out.presence = false;
-      else if (Array.isArray(list) && list.length && list.every(isEntityId)) out.presence = list;
+      if (list === false) out[key] = false;
+      else if (Array.isArray(list) && list.length && list.every(isEntityId)) out[key] = list;
       else throw new Error(`${here} is an entity id, a list of them, or false`);
     } else
       throw new Error(
-        `${here} is not an option (hidden, name, icon, light, climate, presence, temperature)`,
+        `${here} is not an option (hidden, name, icon, light, climate, presence, windows, temperature)`,
       );
   }
   return out;
@@ -73,24 +70,11 @@ export const strategyOptions = (config: Record<string, unknown>, type: string): 
     for (const [area, raw] of Object.entries(config.rooms))
       rooms[area] = room(raw, `${type}: rooms.${area}`);
   }
-  let hide = HIDE_LABEL;
-  let windows: string | null = null;
-  if (config.labels !== undefined) {
-    if (!isObject(config.labels)) throw new Error(`${type}: labels has hide and windows`);
-    for (const [key, v] of Object.entries(config.labels)) {
-      if (typeof v !== "string" || !v)
-        throw new Error(`${type}: labels.${key} is a label id (Settings → Labels)`);
-      if (key === "hide") hide = v;
-      else if (key === "windows") windows = v;
-      else throw new Error(`${type}: labels.${key} is not an option (hide, windows)`);
-    }
-  }
-  return { rooms, labels: { hide, windows } };
+  return { rooms };
 };
 
 // the options as they are passed on to the sections a dashboard strategy writes (only those
 // the user wrote, so a generated section looks like one written by hand)
 export const writtenOptions = (config: Record<string, unknown>) => ({
   ...(config.rooms !== undefined && { rooms: config.rooms }),
-  ...(config.labels !== undefined && { labels: config.labels }),
 });

@@ -5,7 +5,12 @@
 // the same output changes nothing on the page.
 import { defineElement } from "../shared/card.ts";
 import type { CardConfigBase } from "../shared/ha.ts";
-import { buildIndex, type HomeIndex, type StrategyHass } from "../shared/strategy/index.ts";
+import {
+  buildIndex,
+  type FloorInfo,
+  type HomeIndex,
+  type StrategyHass,
+} from "../shared/strategy/index.ts";
 import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
 import { roomsOf, type Room } from "../shared/strategy/room.ts";
 import { headerSection, roomsSection } from "./sections.ts";
@@ -24,13 +29,14 @@ const houseOf = (config: Config, type: string, hass: StrategyHass) => {
   return { index, rooms: roomsOf(index) };
 };
 
-// the rooms of `floor`: a floor id, false for the rooms without a floor, left out for all
-const roomsOn = (index: HomeIndex, rooms: Room[], floor: unknown) => {
-  if (floor === undefined) return { floor: null, rooms };
-  if (floor === false) return { floor: null, rooms: rooms.filter((r) => !r.area.floor) };
+// the rooms of `floor` (a floor id, false for the rooms without a floor, left out for all),
+// worked out for those areas only
+const roomsOn = (index: HomeIndex, floor: unknown): { floor: FloorInfo | null; rooms: Room[] } => {
+  if (floor === undefined) return { floor: null, rooms: roomsOf(index) };
+  if (floor === false) return { floor: null, rooms: roomsOf(index, (a) => !a.floor) };
   const info = index.floors.find((f) => f.id === floor);
   if (!info) throw new Error(`custom:${ROOMS}: there is no floor "${String(floor)}"`);
-  return { floor: info, rooms: rooms.filter((r) => r.area.floor === info.id) };
+  return { floor: info, rooms: roomsOf(index, (a) => a.floor === info.id) };
 };
 
 // entities that come or go (an integration loading late) make a new house; their states'
@@ -53,8 +59,8 @@ class HeaderStrategy extends HTMLElement {
 
 class RoomsStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
-    const { index, rooms } = houseOf(config, `custom:${ROOMS}`, hass);
-    const on = roomsOn(index, rooms, config.floor);
+    const index = buildIndex(hass, strategyOptions(config, `custom:${ROOMS}`));
+    const on = roomsOn(index, config.floor);
     return roomsSection(index, on.floor, on.rooms);
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
