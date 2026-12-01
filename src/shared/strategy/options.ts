@@ -14,7 +14,19 @@ export interface RoomOptions {
   presence?: string[] | false;
   windows?: string[] | false;
   temperature?: string | false;
+  // the heating's state beside its climate: the sensor that says its mode, the button that resumes
+  // its schedule, the time it heats again after a pause
+  heating?: HeatingOptions;
 }
+
+export interface HeatingOptions {
+  mode?: string | false;
+  resume?: string | false;
+  back_on?: string | false;
+}
+
+// the key of the options every room takes (a room's own win over them)
+export const ALL_ROOMS = "_";
 
 export interface StrategyOptions {
   rooms: Record<string, RoomOptions>;
@@ -49,14 +61,25 @@ const room = (raw: unknown, where: string): RoomOptions => {
     } else if (key === "light") out.light = pin(v, here, ["light"]);
     else if (key === "climate") out.climate = pin(v, here, ["climate"]);
     else if (key === "temperature") out.temperature = pin(v, here, ["sensor", "climate"]);
-    else if (key === "presence" || key === "windows") {
+    else if (key === "heating") {
+      if (!isObject(v)) throw new Error(`${here} has mode, resume and back_on`);
+      const h: HeatingOptions = {};
+      for (const [k, x] of Object.entries(v)) {
+        const at = `${here}.${k}`;
+        if (k === "mode") h.mode = pin(x, at, ["sensor", "select", "input_select"]);
+        else if (k === "resume") h.resume = pin(x, at, ["button", "input_button", "script"]);
+        else if (k === "back_on") h.back_on = pin(x, at, ["sensor"]);
+        else throw new Error(`${at} is not an option (mode, resume, back_on)`);
+      }
+      out.heating = h;
+    } else if (key === "presence" || key === "windows") {
       const list = typeof v === "string" ? [v] : v;
       if (list === false) out[key] = false;
       else if (Array.isArray(list) && list.length && list.every(isEntityId)) out[key] = list;
       else throw new Error(`${here} is an entity id, a list of them, or false`);
     } else
       throw new Error(
-        `${here} is not an option (hidden, name, icon, light, climate, presence, windows, temperature)`,
+        `${here} is not an option (hidden, name, icon, light, climate, presence, windows, temperature, heating)`,
       );
   }
   return out;
@@ -78,3 +101,14 @@ export const strategyOptions = (config: Record<string, unknown>, type: string): 
 export const writtenOptions = (config: Record<string, unknown>) => ({
   ...(config.rooms !== undefined && { rooms: config.rooms }),
 });
+
+// a room's options: those of every room (`rooms._`) under its own
+export const roomOptionsOf = (options: StrategyOptions, area: string): RoomOptions => {
+  const all = options.rooms[ALL_ROOMS] ?? {};
+  const own = options.rooms[area] ?? {};
+  return {
+    ...all,
+    ...own,
+    ...((all.heating || own.heating) && { heating: { ...all.heating, ...own.heating } }),
+  };
+};

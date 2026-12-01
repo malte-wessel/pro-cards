@@ -18,6 +18,37 @@ const heatingNow = (climate: string) => ({
 
 const isOn = (entity: string) => ({ condition: "state", entity, state: "on" });
 
+// while the heating is off its schedule: its mode sensor in one of those states, else its climate
+// set by hand (or off); null where nothing says so
+const overridden = (room: Room) => {
+  const h = room.heating;
+  if (h.mode && h.overrides.length)
+    return { condition: "state", entity: h.mode, state: h.overrides };
+  if (h.climateManual && room.climate)
+    return { condition: "state", entity: room.climate, state: ["heat", "off"] };
+  return null;
+};
+
+// what takes the heating back to its schedule: its button, else its climate set to auto
+const resumeAction = (room: Room) => {
+  const r = room.heating.resume;
+  if (!r) return null;
+  if ("button" in r) {
+    const domain = r.button.split(".")[0];
+    return {
+      action: "perform-action",
+      perform_action: domain === "script" ? "script.turn_on" : `${domain}.press`,
+      target: { entity_id: r.button },
+    };
+  }
+  return {
+    action: "perform-action",
+    perform_action: "climate.set_hvac_mode",
+    target: { entity_id: r.climate },
+    data: { hvac_mode: "auto" },
+  };
+};
+
 // any of the entities on
 const anyOn = (ids: string[]) =>
   ids.length === 1 ? [isOn(ids[0])] : [{ condition: "or", conditions: ids.map(isOn) }];
@@ -76,6 +107,38 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
       visibility: [{ condition: "and", conditions: [isOn(w), heating] }],
     });
   }
+  // off its schedule: the mode sensor's own word for it (Manual, Boost, Timer …), else ours; a tap
+  // takes it back to its schedule
+  const off = overridden(room);
+  if (off) {
+    const resume = resumeAction(room);
+    badges.push({
+      ...(room.heating.mode && room.heating.overrides.length
+        ? { entity: room.heating.mode }
+        : {
+            entity: room.climate,
+            value: st(hass, "manual"),
+            rules: [{ state: "off", value: st(hass, "heating_off"), icon: "mdi:radiator-off" }],
+          }),
+      icon: "mdi:hand-back-right",
+      color: "amber",
+      style: "soft",
+      visibility: [off],
+      ...(resume && { tap_action: resume }),
+    });
+  }
+  // a pause (a window open): when it heats again
+  if (room.heating.backOn)
+    badges.push({
+      entity: room.heating.backOn,
+      format: "clock",
+      icon: "mdi:timer-sand",
+      color: "amber",
+      style: "soft",
+      visibility: [
+        { condition: "state", entity: room.heating.backOn, state_not: ["unknown", "unavailable"] },
+      ],
+    });
   if (room.climate) {
     const step = Number(hass.states[room.climate]?.attributes?.target_temp_step ?? 0.5);
     badges.push({
@@ -242,7 +305,9 @@ export const roomPopup = (hass: StrategyHass, room: Room): Config => {
     cards.push(heading(st(hass, "shading"), "mdi:window-shutter"), layout(1, covers));
   }
 
-  // heating: the climate with its target
+  // heating: the climate with its target, and the way back to its schedule
+  const off = overridden(room);
+  const resume = resumeAction(room);
   if (room.climate) {
     const step = Number(hass.states[room.climate]?.attributes?.target_temp_step ?? 0.5);
     cards.push(
@@ -252,6 +317,18 @@ export const roomPopup = (hass: StrategyHass, room: Room): Config => {
           entity: room.climate,
           control: { type: "stepper", attribute: "temperature", step },
         }),
+        // back to the schedule, while the heating is off it
+        ...(off && resume
+          ? [
+              tile({
+                name: st(hass, "resume"),
+                icon: "mdi:calendar-sync",
+                color: "amber",
+                tap_action: resume,
+                visibility: [off],
+              }),
+            ]
+          : []),
       ]),
     );
   }

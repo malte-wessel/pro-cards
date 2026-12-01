@@ -8,6 +8,20 @@ import type { HassEntity } from "../ha.ts";
 import { deviceSiblings, findInput, logOnce } from "../kinds/discover.ts";
 import { filterGroupsWithListedMembers, isGroup, membersOf } from "./groups.ts";
 import { areaOfEntity, type AreaInfo, type HomeIndex } from "./index.ts";
+import { roomOptionsOf } from "./options.ts";
+
+// the heating's state beside its climate. `climateManual`: the climate's `heat` is a temperature
+// set by hand (a room's own climate whose `auto` is its schedule: tado, Homematic IP, Bosch, Netatmo
+// …); `mode`: a sensor that says more (manual, boost, a timer, off), with the states of it that
+// are not the schedule; `resume`: a button, or the climate set back to `auto`; `backOn`: when the
+// heating comes back after a pause (a window open)
+export interface HeatingState {
+  climateManual: boolean;
+  mode: string | null;
+  overrides: string[];
+  resume: { button: string } | { climate: string } | null;
+  backOn: string | null;
+}
 
 export interface Room {
   area: AreaInfo;
@@ -25,6 +39,8 @@ export interface Room {
   climate: string | null;
   // how hard the heating works (0–100 %), for the ring around its icon
   heatingPower: string | null;
+  // whether the heating follows its schedule, and how it goes back to it
+  heating: HeatingState;
   // the sensors that say someone is in the room (any of them on)
   presence: string[];
   windows: string[];
@@ -75,13 +91,16 @@ const ROOM_PLATFORMS = new Set(["tado", "homematicip_cloud", "netatmo", "bosch_s
 // button, its firmware): an opening on a device with anything else (a fridge's temperatures, a
 // relay's switch, a garage door's cover) is that device's own door, not one of the room
 const CONTACT_DOMAINS = new Set(["binary_sensor", "sensor", "button", "update"]);
+// the states of a heating's mode that are not its schedule (a temperature set by hand, a boost, a
+// timer, off); a pause (a window open) is said by its time back on instead
+const OVERRIDE_STATES = new Set(["manual", "timed", "timer", "boost", "off", "override"]);
 const HEATING_POWER = /heating_power|^heating$|pi_heating_demand|valve_position/;
 
 const DEFAULT_ICON = "mdi:texture-box";
 
 export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
   const { hass } = index;
-  const pins = index.options.rooms[area.id] ?? {};
+  const pins = roomOptionsOf(index.options, area.id);
   const ids = index.inArea.get(area.id) ?? [];
   const st = (id: string): HassEntity | undefined => hass.states[id];
   const dc = (id: string) => st(id)?.attributes?.device_class as string | undefined;
@@ -192,6 +211,54 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     ? (of("sensor").find((id) => HEATING_POWER.test(entry(id)?.translation_key ?? "")) ?? null)
     : null;
 
+  // ----- heating: on its schedule or not, found beside the climate (its device's entities)
+  const hp = pins.heating ?? {};
+  const beside = climate ? deviceSiblings(hass, climate) : [];
+  const key = (id: string) => entry(id)?.translation_key ?? "";
+  const options = (id: string) => (st(id)?.attributes?.options ?? []) as string[];
+  const climateManual =
+    !!climate &&
+    rank(climate) === 1 &&
+    ["auto", "heat"].every((m) => (st(climate)?.attributes?.hvac_modes ?? []).includes(m));
+  const mode = pick("mode", hp.mode, () =>
+    climate
+      ? (beside.find(
+          (id) =>
+            domainOf(id) === "sensor" &&
+            !entry(id)?.entity_category &&
+            dc(id) === "enum" &&
+            options(id).some((o) => OVERRIDE_STATES.has(o)) &&
+            (options(id).includes("schedule") || /mode/.test(key(id))),
+        ) ?? null)
+      : null,
+  );
+  const button = pick("resume", hp.resume, () =>
+    climate
+      ? (beside.find((id) => domainOf(id) === "button" && /resume/.test(key(id))) ?? null)
+      : null,
+  );
+  const backOn = pick("back_on", hp.back_on, () =>
+    climate
+      ? (beside.find(
+          (id) =>
+            domainOf(id) === "sensor" &&
+            dc(id) === "timestamp" &&
+            /back_on|resume_at|until/.test(key(id)),
+        ) ?? null)
+      : null,
+  );
+  const heating: HeatingState = {
+    climateManual,
+    mode,
+    overrides: mode ? options(mode).filter((o) => OVERRIDE_STATES.has(o)) : [],
+    resume: button
+      ? { button }
+      : hp.resume !== false && climate && climateManual
+        ? { climate }
+        : null,
+    backOn,
+  };
+
   // ----- presence: a group of sensors, else occupancy or presence, else motion
   const sensors = of("binary_sensor").filter((id) => {
     const device = entry(id)?.device_id;
@@ -290,6 +357,7 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     covers,
     climate,
     heatingPower,
+    heating,
     presence,
     windows,
     temperature,
@@ -299,7 +367,7 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
 
 // whether an area is left out (by the section's options)
 export const isHidden = (index: HomeIndex, area: AreaInfo) =>
-  !!index.options.rooms[area.id]?.hidden;
+  !!roomOptionsOf(index.options, area.id).hidden;
 
 // whether an area makes a room on the dashboard: something to switch, to heat or to watch
 export const isRoom = (room: Room) =>

@@ -17,6 +17,9 @@ const en = {
   all_shades: "All shades",
   windows_open: "Open",
   rooms_heating: "Heating",
+  manual: "Manual",
+  heating_off: "Off",
+  resume: "Back to schedule",
 };
 
 type Key = keyof typeof en;
@@ -35,6 +38,9 @@ const de: Record<Key, string> = {
   all_shades: "Alle Rollos",
   windows_open: "Offen",
   rooms_heating: "Heizt",
+  manual: "Manuell",
+  heating_off: "Aus",
+  resume: "Zurück zum Zeitplan",
 };
 
 const TABLES: Record<string, Record<Key, string>> = { en, de };
