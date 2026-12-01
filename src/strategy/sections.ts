@@ -11,68 +11,95 @@ type Config = CardConfigBase;
 const anyOf = (conditions: Config[]) =>
   conditions.length === 1 ? conditions : [{ condition: "or", conditions }];
 
-export const headerSection = (index: HomeIndex, rooms: Room[]): Config => {
+export const HEADER_GROUPS = ["people", "rooms", "windows", "heating"] as const;
+export type HeaderGroup = (typeof HEADER_GROUPS)[number];
+// the header's badges as written: a group's name, or a badge of one's own
+export type HeaderBadge = HeaderGroup | Config;
+export const DEFAULT_HEADER: readonly HeaderBadge[] = HEADER_GROUPS;
+
+export const headerSection = (
+  index: HomeIndex,
+  rooms: Room[],
+  spec: readonly HeaderBadge[] = DEFAULT_HEADER,
+): Config => {
   const { hass } = index;
-  const badges: Config[] = [];
-  // people: not the ones hidden in Home Assistant, nor the ones without a tracker (users only for
-  // automations, a dashboard's account: they are never home nor away)
-  const tracked = (id: string) => {
-    const trackers = hass.states[id]?.attributes?.device_trackers;
-    return !Array.isArray(trackers) || trackers.length > 0;
-  };
-  for (const id of Object.keys(hass.states)
-    .filter((id) => id.startsWith("person.") && !hass.entities?.[id]?.hidden && tracked(id))
-    .sort())
-    badges.push({
-      entity: id,
-      icon: { type: "image" },
-      show_name: true,
-      rules: [{ state: "home", color: "green" }],
-    });
-  // each room while someone is in it
-  for (const room of rooms)
-    if (room.presence.length)
-      badges.push({
-        entity: room.presence[0],
-        name: room.name,
-        icon: room.icon,
-        show_name: true,
-        show_value: false,
-        color: "amber",
-        visibility: anyOf(
-          room.presence.map((entity) => ({ condition: "state", entity, state: "on" })),
-        ),
-        tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
-      });
-  // how many windows are open, while any is
-  const windows = rooms.flatMap((room) => room.windows);
-  if (windows.length)
-    badges.push({
-      name: st(hass, "windows_open"),
-      show_name: true,
-      icon: "mdi:window-open-variant",
-      color: "blue",
-      value: { count: windows },
-      visibility: anyOf(windows.map((entity) => ({ condition: "state", entity, state: "on" }))),
-    });
-  // how many rooms heat right now
-  const climates = rooms.flatMap((room) => (room.climate ? [room.climate] : []));
-  if (climates.length)
-    badges.push({
-      name: st(hass, "rooms_heating"),
-      show_name: true,
-      icon: "mdi:radiator",
-      color: "deep-orange",
-      value: { count: climates, attribute: "hvac_action", state: "heating" },
-      visibility: anyOf(
-        climates.map((entity) => ({
-          condition: "state",
-          entity,
-          attribute: "hvac_action",
-          state: "heating",
+  const groups: Record<HeaderGroup, () => Config[]> = {
+    // people: not the ones hidden in Home Assistant, nor the ones without a tracker (users only
+    // for automations, a dashboard's account: they are never home nor away)
+    people: () => {
+      const tracked = (id: string) => {
+        const trackers = hass.states[id]?.attributes?.device_trackers;
+        return !Array.isArray(trackers) || trackers.length > 0;
+      };
+      return Object.keys(hass.states)
+        .filter((id) => id.startsWith("person.") && !hass.entities?.[id]?.hidden && tracked(id))
+        .sort()
+        .map((id) => ({
+          entity: id,
+          icon: { type: "image" },
+          show_name: true,
+          rules: [{ state: "home", color: "green" }],
+        }));
+    },
+    // each room while someone is in it
+    rooms: () =>
+      rooms
+        .filter((room) => room.presence.length)
+        .map((room) => ({
+          entity: room.presence[0],
+          name: room.name,
+          icon: room.icon,
+          show_name: true,
+          show_value: false,
+          color: "amber",
+          visibility: anyOf(
+            room.presence.map((entity) => ({ condition: "state", entity, state: "on" })),
+          ),
+          tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
         })),
-      ),
-    });
+    // how many windows are open, while any is
+    windows: () => {
+      const windows = rooms.flatMap((room) => room.windows);
+      return windows.length
+        ? [
+            {
+              name: st(hass, "windows_open"),
+              show_name: true,
+              icon: "mdi:window-open-variant",
+              color: "blue",
+              value: { count: windows },
+              visibility: anyOf(
+                windows.map((entity) => ({ condition: "state", entity, state: "on" })),
+              ),
+            },
+          ]
+        : [];
+    },
+    // how many rooms heat right now
+    heating: () => {
+      const climates = rooms.flatMap((room) => (room.climate ? [room.climate] : []));
+      return climates.length
+        ? [
+            {
+              name: st(hass, "rooms_heating"),
+              show_name: true,
+              icon: "mdi:radiator",
+              color: "deep-orange",
+              value: { count: climates, attribute: "hvac_action", state: "heating" },
+              visibility: anyOf(
+                climates.map((entity) => ({
+                  condition: "state",
+                  entity,
+                  attribute: "hvac_action",
+                  state: "heating",
+                })),
+              ),
+            },
+          ]
+        : [];
+    },
+  };
+  const badges = spec.flatMap((b) => (typeof b === "string" ? groups[b]() : [b]));
   return {
     type: "grid",
     cards: [

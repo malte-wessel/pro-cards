@@ -13,7 +13,13 @@ import {
 } from "../shared/strategy/index.ts";
 import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
 import { roomsOf, type Room } from "../shared/strategy/room.ts";
-import { headerSection, roomsSection } from "./sections.ts";
+import {
+  HEADER_GROUPS,
+  headerSection,
+  roomsSection,
+  type HeaderBadge,
+  type HeaderGroup,
+} from "./sections.ts";
 import { st } from "./strings.ts";
 
 type Config = Record<string, unknown>;
@@ -39,6 +45,41 @@ const roomsOn = (index: HomeIndex, floor: unknown): { floor: FloorInfo | null; r
   return { floor: info, rooms: roomsOf(index, (a) => a.floor === info.id) };
 };
 
+const isObject = (v: unknown): v is Config => !!v && typeof v === "object" && !Array.isArray(v);
+
+// the header's badges as written: the groups by name (people, rooms, windows, heating), badges of
+// one's own as a heading card takes them; left out: the groups
+const headerBadges = (raw: unknown, where: string): HeaderBadge[] | undefined => {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new Error(`${where} is a list of badges`);
+  return raw.map((b, i) => {
+    if (typeof b === "string") {
+      if (!(HEADER_GROUPS as readonly string[]).includes(b))
+        throw new Error(`${where}[${i}]: ${b} is none of ${HEADER_GROUPS.join(", ")}`);
+      return b as HeaderGroup;
+    }
+    if (!isObject(b)) throw new Error(`${where}[${i}] is a group's name or a badge`);
+    return b;
+  });
+};
+
+// the view's sections as written: the generated ones by name (header, rooms: a section per
+// floor), sections of one's own as a sections view takes them; left out: header, rooms
+const SECTION_PARTS = ["header", "rooms"] as const;
+const viewSections = (raw: unknown, where: string): (string | Config)[] => {
+  if (raw === undefined) return [...SECTION_PARTS];
+  if (!Array.isArray(raw)) throw new Error(`${where} is a list of sections`);
+  return raw.map((x, i) => {
+    if (typeof x === "string") {
+      if (!(SECTION_PARTS as readonly string[]).includes(x))
+        throw new Error(`${where}[${i}]: ${x} is none of ${SECTION_PARTS.join(", ")}`);
+      return x;
+    }
+    if (!isObject(x)) throw new Error(`${where}[${i}] is header, rooms or a section`);
+    return x;
+  });
+};
+
 // entities that come or go (an integration loading late) make a new house; their states'
 // changes do not
 const countChanged = (oldHass: StrategyHass | undefined, newHass: StrategyHass) =>
@@ -47,7 +88,7 @@ const countChanged = (oldHass: StrategyHass | undefined, newHass: StrategyHass) 
 class HeaderStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const { index, rooms } = houseOf(config, `custom:${HEADER}`, hass);
-    return headerSection(index, rooms);
+    return headerSection(index, rooms, headerBadges(config.badges, `custom:${HEADER}: badges`));
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
     return countChanged(oldHass, newHass);
@@ -77,11 +118,27 @@ class RoomsStrategy extends HTMLElement {
 
 class DashboardStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass) {
-    const { index, rooms } = houseOf(config, `custom:${DASHBOARD}`, hass);
+    const type = `custom:${DASHBOARD}`;
+    const { index, rooms } = houseOf(config, type, hass);
     const options = writtenOptions(config);
+    if (config.header !== undefined && !isObject(config.header))
+      throw new Error(`${type}: header has badges`);
+    const header = isObject(config.header) ? config.header : {};
+    const other = Object.keys(header).find((k) => k !== "badges");
+    if (other) throw new Error(`${type}: header.${other} is not an option (badges)`);
+    const badges = headerBadges(header.badges, `${type}: header.badges`);
     const span = 3;
     const floors = index.floors.filter((f) => rooms.some((r) => r.area.floor === f.id));
     const section = (strategy: Config) => ({ strategy, column_span: span });
+    const parts: Record<string, () => Config[]> = {
+      header: () => [section({ type: `custom:${HEADER}`, ...options, ...(badges && { badges }) })],
+      rooms: () => [
+        ...floors.map((f) => section({ type: `custom:${ROOMS}`, floor: f.id, ...options })),
+        ...(rooms.some((r) => !r.area.floor)
+          ? [section({ type: `custom:${ROOMS}`, floor: false, ...options })]
+          : []),
+      ],
+    };
     return {
       views: [
         {
@@ -90,13 +147,10 @@ class DashboardStrategy extends HTMLElement {
           icon: "mdi:home",
           type: "sections",
           max_columns: span,
-          sections: [
-            section({ type: `custom:${HEADER}`, ...options }),
-            ...floors.map((f) => section({ type: `custom:${ROOMS}`, floor: f.id, ...options })),
-            ...(rooms.some((r) => !r.area.floor)
-              ? [section({ type: `custom:${ROOMS}`, floor: false, ...options })]
-              : []),
-          ],
+          // the generated sections where they are named, one's own as written
+          sections: viewSections(config.sections, `${type}: sections`).flatMap((x) =>
+            typeof x === "string" ? parts[x]() : [x],
+          ),
         },
       ],
     };
