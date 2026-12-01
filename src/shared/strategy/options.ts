@@ -17,6 +17,23 @@ export interface RoomOptions {
   // the heating's state beside its climate: the sensor that says its mode, the button that resumes
   // its schedule, the time it heats again after a pause
   heating?: HeatingOptions;
+  // what the room's light poster controls: its brightness (a slider), or its scenes (buttons)
+  light_control?: "slider" | "scenes";
+  scenes?: SceneOptions;
+}
+
+// a scene's look: its icon, and its colour while it runs
+export interface SceneLook {
+  icon?: string;
+  color?: string;
+}
+
+// the scenes shown: which (entity ids, in order; left out: the room's own), with their names on the
+// buttons or not, and their looks by the scene's name (the same in every room) or entity id
+export interface SceneOptions {
+  show?: string[];
+  names?: boolean;
+  looks?: Record<string, SceneLook>;
 }
 
 export interface HeatingOptions {
@@ -61,7 +78,39 @@ const room = (raw: unknown, where: string): RoomOptions => {
     } else if (key === "light") out.light = pin(v, here, ["light"]);
     else if (key === "climate") out.climate = pin(v, here, ["climate"]);
     else if (key === "temperature") out.temperature = pin(v, here, ["sensor", "climate"]);
-    else if (key === "heating") {
+    else if (key === "scenes") {
+      if (!isObject(v)) throw new Error(`${here} has show, names and looks`);
+      const sc: SceneOptions = {};
+      for (const [k, x] of Object.entries(v)) {
+        const at = `${here}.${k}`;
+        if (k === "show") {
+          if (!Array.isArray(x) || !x.every(isEntityId))
+            throw new Error(`${at} is a list of scenes`);
+          sc.show = x;
+        } else if (k === "names") {
+          if (typeof x !== "boolean") throw new Error(`${at} is true or false`);
+          sc.names = x;
+        } else if (k === "looks") {
+          if (!isObject(x)) throw new Error(`${at} has a look per scene's name or entity id`);
+          const looks: Record<string, SceneLook> = {};
+          for (const [name, look] of Object.entries(x)) {
+            if (!isObject(look)) throw new Error(`${at}.${name} has icon and color`);
+            const out: SceneLook = {};
+            for (const [lk, lv] of Object.entries(look)) {
+              if ((lk !== "icon" && lk !== "color") || typeof lv !== "string")
+                throw new Error(`${at}.${name}.${lk}: a look has icon and color (texts)`);
+              out[lk] = lv;
+            }
+            looks[name] = out;
+          }
+          sc.looks = looks;
+        } else throw new Error(`${at} is not an option (show, names, looks)`);
+      }
+      out.scenes = sc;
+    } else if (key === "light_control") {
+      if (v !== "slider" && v !== "scenes") throw new Error(`${here} is slider or scenes`);
+      out.light_control = v;
+    } else if (key === "heating") {
       if (!isObject(v)) throw new Error(`${here} has mode, resume and back_on`);
       const h: HeatingOptions = {};
       for (const [k, x] of Object.entries(v)) {
@@ -79,7 +128,7 @@ const room = (raw: unknown, where: string): RoomOptions => {
       else throw new Error(`${here} is an entity id, a list of them, or false`);
     } else
       throw new Error(
-        `${here} is not an option (hidden, name, icon, light, climate, presence, windows, temperature, heating)`,
+        `${here} is not an option (hidden, name, icon, light, climate, presence, windows, temperature, heating, light_control, scenes)`,
       );
   }
   return out;
@@ -110,5 +159,12 @@ export const roomOptionsOf = (options: StrategyOptions, area: string): RoomOptio
     ...all,
     ...own,
     ...((all.heating || own.heating) && { heating: { ...all.heating, ...own.heating } }),
+    ...((all.scenes || own.scenes) && {
+      scenes: {
+        ...all.scenes,
+        ...own.scenes,
+        looks: { ...all.scenes?.looks, ...own.scenes?.looks },
+      },
+    }),
   };
 };

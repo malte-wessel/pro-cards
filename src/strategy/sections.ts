@@ -3,19 +3,29 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
+import { hasLights, roomLights } from "./lights.ts";
 import { roomPopup, roomPoster } from "./room.ts";
 import { st } from "./strings.ts";
+import { anyLightOn } from "./switch.ts";
 
 type Config = CardConfigBase;
 
 const anyOf = (conditions: Config[]) =>
   conditions.length === 1 ? conditions : [{ condition: "or", conditions }];
 
-export const HEADER_GROUPS = ["people", "rooms", "windows", "heating"] as const;
+export const HEADER_GROUPS = [
+  "people",
+  "rooms",
+  "windows",
+  "heating",
+  "lights_on",
+  "rooms_lit",
+] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
 export type HeaderBadge = HeaderGroup | Config;
-export const DEFAULT_HEADER: readonly HeaderBadge[] = HEADER_GROUPS;
+export const DEFAULT_HEADER: readonly HeaderBadge[] = ["people", "rooms", "windows", "heating"];
+export const DEFAULT_LIGHTS_HEADER: readonly HeaderBadge[] = ["lights_on", "rooms_lit"];
 
 export const headerSection = (
   index: HomeIndex,
@@ -98,6 +108,39 @@ export const headerSection = (
           ]
         : [];
     },
+    // how many rooms have their lights on, while any has; a tap turns them all off
+    lights_on: () => {
+      const lights = rooms.filter(hasLights).flatMap(roomLights);
+      return lights.length
+        ? [
+            {
+              name: st(hass, "lights_on"),
+              show_name: true,
+              icon: "mdi:lightbulb-group",
+              color: "amber",
+              value: { count: rooms.filter(hasLights).map((r) => roomLights(r)[0]) },
+              visibility: [anyLightOn(lights)],
+              tap_action: {
+                action: "perform-action",
+                perform_action: "light.turn_off",
+                target: { entity_id: lights },
+              },
+            },
+          ]
+        : [];
+    },
+    // each room while a light in it is on
+    rooms_lit: () =>
+      rooms.filter(hasLights).map((room) => ({
+        entity: roomLights(room)[0],
+        name: room.name,
+        icon: room.icon,
+        show_name: true,
+        show_value: false,
+        color: "amber",
+        visibility: [anyLightOn(roomLights(room))],
+        tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
+      })),
   };
   const badges = spec.flatMap((b) => (typeof b === "string" ? groups[b]() : [b]));
   return {

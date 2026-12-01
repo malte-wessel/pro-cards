@@ -1,5 +1,6 @@
-// The Pro Cards strategies: a dashboard of the house's rooms, made of two sections that also go
-// into a dashboard of one's own (the header, a floor's rooms). Each writes card configs from the
+// The Pro Cards strategies: a dashboard of the house's rooms (an overview and a lights view), made
+// of sections that also go into a dashboard of one's own (the header, a floor's rooms, a floor's
+// lights). Each writes card configs from the
 // registries and never reads a state's value: the cards follow the states themselves. Home
 // Assistant runs `generate` again when a registry changes (and below, when entities come or go);
 // the same output changes nothing on the page.
@@ -13,7 +14,10 @@ import {
 } from "../shared/strategy/index.ts";
 import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
 import { roomsOf, type Room } from "../shared/strategy/room.ts";
+import { lightsSection } from "./lights.ts";
 import {
+  DEFAULT_HEADER,
+  DEFAULT_LIGHTS_HEADER,
   HEADER_GROUPS,
   headerSection,
   roomsSection,
@@ -28,6 +32,7 @@ const DOCS = "https://malte-wessel.github.io/pro-cards/";
 
 const HEADER = "pro-cards-header";
 const ROOMS = "pro-cards-rooms";
+const LIGHTS = "pro-cards-lights";
 const DASHBOARD = "pro-cards";
 
 const houseOf = (config: Config, type: string, hass: StrategyHass) => {
@@ -63,19 +68,23 @@ const headerBadges = (raw: unknown, where: string): HeaderBadge[] | undefined =>
   });
 };
 
-// the view's sections as written: the generated ones by name (header, rooms: a section per
-// floor), sections of one's own as a sections view takes them; left out: header, rooms
-const SECTION_PARTS = ["header", "rooms"] as const;
-const viewSections = (raw: unknown, where: string): (string | Config)[] => {
-  if (raw === undefined) return [...SECTION_PARTS];
+// a view's sections as written: the generated ones by name, sections of one's own as a sections
+// view takes them
+const viewSections = (
+  raw: unknown,
+  where: string,
+  parts: readonly string[],
+  defaults: readonly string[],
+): (string | Config)[] => {
+  if (raw === undefined) return [...defaults];
   if (!Array.isArray(raw)) throw new Error(`${where} is a list of sections`);
   return raw.map((x, i) => {
     if (typeof x === "string") {
-      if (!(SECTION_PARTS as readonly string[]).includes(x))
-        throw new Error(`${where}[${i}]: ${x} is none of ${SECTION_PARTS.join(", ")}`);
+      if (!parts.includes(x))
+        throw new Error(`${where}[${i}]: ${x} is none of ${parts.join(", ")}`);
       return x;
     }
-    if (!isObject(x)) throw new Error(`${where}[${i}] is header, rooms or a section`);
+    if (!isObject(x)) throw new Error(`${where}[${i}] is ${parts.join(", ")} or a section`);
     return x;
   });
 };
@@ -116,43 +125,104 @@ class RoomsStrategy extends HTMLElement {
   }
 }
 
+class LightsStrategy extends HTMLElement {
+  static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
+    const index = buildIndex(hass, strategyOptions(config, `custom:${LIGHTS}`));
+    const on = roomsOn(index, config.floor);
+    return lightsSection(index, on.floor, on.rooms);
+  }
+  static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
+    return countChanged(oldHass, newHass);
+  }
+  static getStubConfig(hass: StrategyHass) {
+    return { ...RoomsStrategy.getStubConfig(hass), type: `custom:${LIGHTS}` };
+  }
+}
+
+// the views the dashboard strategy writes, by name: their sections and header badges by default
+const VIEWS = {
+  home: {
+    path: "home",
+    icon: "mdi:home",
+    title: "home",
+    parts: ["header", "rooms"],
+    sections: ["header", "rooms"],
+    badges: DEFAULT_HEADER,
+  },
+  lights: {
+    path: "lights",
+    icon: "mdi:lightbulb-group",
+    title: "lights",
+    parts: ["header", "rooms"],
+    sections: ["header", "rooms"],
+    badges: DEFAULT_LIGHTS_HEADER,
+  },
+} as const;
+type ViewName = keyof typeof VIEWS;
+const VIEW_NAMES = Object.keys(VIEWS) as ViewName[];
+
 class DashboardStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass) {
     const type = `custom:${DASHBOARD}`;
+    for (const gone of ["sections", "header"])
+      if (config[gone] !== undefined)
+        throw new Error(`${type}: ${gone} belongs to a view now: home: { ${gone}: … }`);
     const { index, rooms } = houseOf(config, type, hass);
     const options = writtenOptions(config);
-    if (config.header !== undefined && !isObject(config.header))
-      throw new Error(`${type}: header has badges`);
-    const header = isObject(config.header) ? config.header : {};
-    const other = Object.keys(header).find((k) => k !== "badges");
-    if (other) throw new Error(`${type}: header.${other} is not an option (badges)`);
-    const badges = headerBadges(header.badges, `${type}: header.badges`);
     const span = 3;
-    const floors = index.floors.filter((f) => rooms.some((r) => r.area.floor === f.id));
     const section = (strategy: Config) => ({ strategy, column_span: span });
-    const parts: Record<string, () => Config[]> = {
-      header: () => [section({ type: `custom:${HEADER}`, ...options, ...(badges && { badges }) })],
-      rooms: () => [
-        ...floors.map((f) => section({ type: `custom:${ROOMS}`, floor: f.id, ...options })),
-        ...(rooms.some((r) => !r.area.floor)
-          ? [section({ type: `custom:${ROOMS}`, floor: false, ...options })]
-          : []),
-      ],
+    // the floor sections of a kind, and the rooms without a floor last
+    const floors = index.floors.filter((f) => rooms.some((r) => r.area.floor === f.id));
+    const perFloor = (kind: string) => [
+      ...floors.map((f) => section({ type: `custom:${kind}`, floor: f.id, ...options })),
+      ...(rooms.some((r) => !r.area.floor)
+        ? [section({ type: `custom:${kind}`, floor: false, ...options })]
+        : []),
+    ];
+    const view = (name: ViewName) => {
+      const def = VIEWS[name];
+      const where = `${type}: ${name}`;
+      const own = config[name];
+      if (own !== undefined && !isObject(own)) throw new Error(`${where} has sections and header`);
+      const o = isObject(own) ? own : {};
+      const other = Object.keys(o).find((k) => k !== "sections" && k !== "header");
+      if (other) throw new Error(`${where}.${other} is not an option (sections, header)`);
+      if (o.header !== undefined && !isObject(o.header))
+        throw new Error(`${where}.header has badges`);
+      const header = isObject(o.header) ? o.header : {};
+      const extra = Object.keys(header).find((k) => k !== "badges");
+      if (extra) throw new Error(`${where}.header.${extra} is not an option (badges)`);
+      const badges = headerBadges(header.badges, `${where}.header.badges`) ?? def.badges;
+      const parts: Record<string, () => Config[]> = {
+        header: () => [section({ type: `custom:${HEADER}`, ...options, badges })],
+        rooms: () => perFloor(name === "lights" ? LIGHTS : ROOMS),
+      };
+      return {
+        title: st(hass, def.title),
+        path: def.path,
+        icon: def.icon,
+        type: "sections",
+        max_columns: span,
+        // the generated sections where they are named, one's own as written
+        sections: viewSections(o.sections, `${where}.sections`, def.parts, def.sections).flatMap(
+          (x) => (typeof x === "string" ? parts[x]() : [x]),
+        ),
+      };
     };
+    // the views in order: the generated ones by name, views of one's own as written
+    const list = config.views === undefined ? VIEW_NAMES : config.views;
+    if (!Array.isArray(list)) throw new Error(`${type}: views is a list of views`);
     return {
-      views: [
-        {
-          title: st(hass, "home"),
-          path: "home",
-          icon: "mdi:home",
-          type: "sections",
-          max_columns: span,
-          // the generated sections where they are named, one's own as written
-          sections: viewSections(config.sections, `${type}: sections`).flatMap((x) =>
-            typeof x === "string" ? parts[x]() : [x],
-          ),
-        },
-      ],
+      views: list.map((v, i) => {
+        if (typeof v === "string") {
+          if (!(VIEW_NAMES as string[]).includes(v))
+            throw new Error(`${type}: views[${i}]: ${v} is none of ${VIEW_NAMES.join(", ")}`);
+          return view(v as ViewName);
+        }
+        if (!isObject(v))
+          throw new Error(`${type}: views[${i}] is ${VIEW_NAMES.join(", ")} or a view`);
+        return v;
+      }),
     };
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
@@ -201,4 +271,11 @@ registerStrategy(
   RoomsStrategy,
   "Pro Cards rooms",
   "A floor's rooms from your areas: a poster and a pop-up for each room.",
+);
+registerStrategy(
+  "section",
+  LIGHTS,
+  LightsStrategy,
+  "Pro Cards lights",
+  "A floor's lights from your areas: a light poster with the scenes and a pop-up for each room.",
 );

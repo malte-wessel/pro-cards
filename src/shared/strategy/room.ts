@@ -31,6 +31,13 @@ export interface Room {
   light: string | null;
   // the other lights: not part of the room light (all of them where the room has none)
   lights: string[];
+  // the room light's own lamps (a Hue room's bulbs), those Home Assistant has and shows
+  members: string[];
+  // what its light poster controls (the options' `light_control`)
+  lightControl: "slider" | "scenes";
+  // each scene's look (its icon, its colour while it runs), and whether the buttons say their names
+  sceneLooks: Record<string, { icon?: string; color?: string }>;
+  sceneNames: boolean;
   scenes: string[];
   // the select that says which scene runs (Hue), and the scene each of its options stands for
   activeScene: string | null;
@@ -153,6 +160,10 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     .filter((id) => id !== light)
     .filter((id) => !light || !(membersOf(st(light)) ?? []).includes(id));
 
+  const members = light
+    ? (membersOf(st(light)) ?? []).filter((m) => !!st(m) && !entry(m)?.hidden)
+    : [];
+
   // ----- scenes, and the select that says which of them runs (on the room light's device)
   const nameOf = (id: string) => String(entry(id)?.name ?? st(id)?.attributes?.friendly_name ?? id);
   // (a Hue room's own scenes: those on the room light's device, not a zone's in the same area; and
@@ -163,7 +174,22 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     lightDevice && allScenes.some((id) => entry(id)?.device_id === lightDevice)
       ? allScenes.filter((id) => !entry(id)?.device_id || entry(id)?.device_id === lightDevice)
       : allScenes;
-  const scenes = ownScenes.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  // (the options' `scenes.show`: which, in that order)
+  const scenes = pins.scenes?.show
+    ? pins.scenes.show.filter((id) => !!st(id))
+    : ownScenes.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  // a scene's look: by its full name, then its own name (the same in every room), then its entity
+  // id, each over the one before (a room's one-off colour keeps the house's icon)
+  const looks = pins.scenes?.looks ?? {};
+  const sceneLooks: Room["sceneLooks"] = {};
+  for (const scene of scenes) {
+    const look = {
+      ...looks[String(st(scene)?.attributes?.friendly_name ?? "")],
+      ...looks[nameOf(scene)],
+      ...looks[scene],
+    };
+    if (Object.keys(look).length) sceneLooks[scene] = look;
+  }
   const activeScene = light
     ? findInput(hass, deviceSiblings(hass, light), {
         domains: ["select"],
@@ -351,6 +377,10 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     icon: pins.icon ?? area.icon ?? DEFAULT_ICON,
     light,
     lights,
+    members,
+    lightControl: pins.light_control ?? "slider",
+    sceneLooks,
+    sceneNames: pins.scenes?.names ?? true,
     scenes,
     activeScene,
     sceneOptions,

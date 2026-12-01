@@ -6,6 +6,7 @@ import type { CardConfigBase } from "../shared/ha.ts";
 import type { StrategyHass } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
 import { st } from "./strings.ts";
+import { switchButtons, switchTiles } from "./switch.ts";
 
 type Config = CardConfigBase;
 
@@ -159,7 +160,7 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
   return badges;
 };
 
-const open = (room: Room) => ({ action: "navigate", navigation_path: `#${room.area.id}` });
+export const open = (room: Room) => ({ action: "navigate", navigation_path: `#${room.area.id}` });
 
 export const roomPoster = (hass: StrategyHass, room: Room): Config => {
   const entity =
@@ -168,16 +169,8 @@ export const roomPoster = (hass: StrategyHass, room: Room): Config => {
     (room.temperature && !room.temperature.attribute ? room.temperature.entity : undefined);
   const options: Config[] = [];
   if (room.light) options.push({ entity: room.light });
-  // several lights and no group: one button for them, lit while any is on, opening the pop-up
-  // (no action switches lights of mixed states together the way a group does)
-  else if (room.lights.length > 1)
-    options.push({
-      icon: "mdi:lightbulb-group",
-      value: { count: room.lights },
-      show_value: false,
-      rules: [{ above: 1, color: "amber", active: true }],
-      tap_action: open(room),
-    });
+  // several lights and no group: switched as one (off while any is on, else on)
+  else if (room.lights.length > 1) options.push(...switchButtons(room.lights));
   for (const cover of room.covers)
     options.push({ entity: cover, tap_action: { action: "more-info" } });
   if (room.climate && entity !== room.climate)
@@ -202,7 +195,11 @@ export const roomPoster = (hass: StrategyHass, room: Room): Config => {
     type: "custom:poster-card-pro",
     ...(entity && { entity }),
     name: room.name,
-    icon: room.icon,
+    // (a tap on the icon switches the room's light, where the poster's entity is it)
+    icon:
+      entity && entity.startsWith("light.")
+        ? { name: room.icon, tap_action: { action: "toggle" } }
+        : room.icon,
     ...(value && { value, unit: unitOf(hass, room), decimals: 1 }),
     ...(!t && { show_value: false }),
     status: false,
@@ -214,7 +211,7 @@ export const roomPoster = (hass: StrategyHass, room: Room): Config => {
   };
 };
 
-const heading = (title: string, icon: string): Config => ({
+export const heading = (title: string, icon: string): Config => ({
   type: "custom:heading-card-pro",
   style: "subtitle",
   title,
@@ -222,20 +219,49 @@ const heading = (title: string, icon: string): Config => ({
   grid_options: { columns: "full" },
 });
 
-const layout = (columns: number, cards: Config[]): Config => ({
+export const layout = (columns: number, cards: Config[]): Config => ({
   type: "custom:layout-card-pro",
   columns,
   grid_options: { columns: "full" },
   cards,
 });
 
-const tile = (config: Config): Config => ({ type: "custom:tile-card-pro", ...config });
+export const tile = (config: Config): Config => ({ type: "custom:tile-card-pro", ...config });
 
-const action = (service: string, target: Record<string, unknown>) => ({
+export const action = (service: string, target: Record<string, unknown>) => ({
   action: "perform-action",
   perform_action: service,
   target,
 });
+
+// a room's scenes as tiles: each by its own name ("Bright", not the room's before it), lit while
+// the room's scene select says it runs
+export const sceneTiles = (room: Room): Config[] =>
+  room.scenes.map((scene) => {
+    const option = room.sceneOptions[scene];
+    const look = room.sceneLooks[scene] ?? {};
+    return tile({
+      entity: scene,
+      name: [{ type: "entity" }],
+      ...(look.icon && { icon: look.icon }),
+      control: false,
+      status: false,
+      secondary: false,
+      show_value: false,
+      ...(option &&
+        room.activeScene && {
+          rules: [
+            {
+              entity: room.activeScene,
+              state: option,
+              color: look.color ?? "amber",
+              tint_card: true,
+            },
+          ],
+        }),
+      tap_action: action("scene.turn_on", { entity_id: scene }),
+    });
+  });
 
 export const roomPopup = (hass: StrategyHass, room: Room): Config => {
   const cards: Config[] = [];
@@ -252,32 +278,8 @@ export const roomPopup = (hass: StrategyHass, room: Room): Config => {
     );
   for (const id of room.lights) light.push(tile({ entity: id }));
   if (!room.light && room.lights.length > 1)
-    light.push(
-      tile({
-        name: st(hass, "all_off"),
-        icon: "mdi:lightbulb-group-off",
-        tap_action: action("light.turn_off", { area_id: room.area.id }),
-      }),
-    );
-  for (const scene of room.scenes) {
-    const option = room.sceneOptions[scene];
-    light.push(
-      tile({
-        entity: scene,
-        // (its own name: "Bright", not the room's name before it)
-        name: [{ type: "entity" }],
-        control: false,
-        status: false,
-        secondary: false,
-        show_value: false,
-        ...(option &&
-          room.activeScene && {
-            rules: [{ entity: room.activeScene, state: option, color: "amber", tint_card: true }],
-          }),
-        tap_action: action("scene.turn_on", { entity_id: scene }),
-      }),
-    );
-  }
+    light.push(...switchTiles(room.lights, st(hass, "all_on"), st(hass, "all_off")));
+  light.push(...sceneTiles(room));
   if (light.length) cards.push(heading(st(hass, "light"), "mdi:lightbulb-group"), layout(3, light));
 
   // shading: each cover, and all of them at once
