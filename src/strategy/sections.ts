@@ -20,12 +20,18 @@ export const HEADER_GROUPS = [
   "heating",
   "lights_on",
   "rooms_lit",
+  "rooms_heating",
 ] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
 export type HeaderBadge = HeaderGroup | Config;
 export const DEFAULT_HEADER: readonly HeaderBadge[] = ["people", "rooms", "windows", "heating"];
 export const DEFAULT_LIGHTS_HEADER: readonly HeaderBadge[] = ["lights_on", "rooms_lit"];
+export const DEFAULT_CLIMATE_HEADER: readonly HeaderBadge[] = [
+  "heating",
+  "rooms_heating",
+  "windows",
+];
 
 export const headerSection = (
   index: HomeIndex,
@@ -141,6 +147,28 @@ export const headerSection = (
         visibility: [anyLightOn(roomLights(room))],
         tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
       })),
+    // each room while it heats, with its target; a tap opens its pop-up
+    rooms_heating: () =>
+      rooms
+        .filter((room) => room.climate)
+        .map((room) => ({
+          entity: room.climate,
+          name: room.name,
+          icon: room.icon,
+          show_name: true,
+          attribute: "temperature",
+          decimals: 1,
+          color: "deep-orange",
+          visibility: [
+            {
+              condition: "state",
+              entity: room.climate,
+              attribute: "hvac_action",
+              state: "heating",
+            },
+          ],
+          tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
+        })),
   };
   const badges = spec.flatMap((b) => (typeof b === "string" ? groups[b]() : [b]));
   return {

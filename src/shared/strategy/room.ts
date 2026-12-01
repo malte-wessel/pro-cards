@@ -53,6 +53,9 @@ export interface Room {
   windows: string[];
   // the room's temperature: a sensor, or the climate's reading
   temperature: { entity: string; attribute?: string } | null;
+  // the room's temperature sensors, for its history: the area's own, else the room's (at most
+  // three; not a device's own temperature, as a relay's that measures its power)
+  temperatureSensors: string[];
   // the room's other devices to control
   others: string[];
 }
@@ -329,6 +332,22 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
             ? { entity: climate, attribute: "current_temperature" }
             : null;
 
+  // ----- the room's temperature sensors
+  const measuresPower = (id: string) => {
+    const device = entry(id)?.device_id;
+    return (
+      !!device &&
+      (index.byDevice.get(device) ?? []).some(
+        (o) => domainOf(o) === "sensor" && ["power", "energy"].includes(dc(o) ?? ""),
+      )
+    );
+  };
+  const temperatureSensors = area.temperature
+    ? [area.temperature]
+    : of("sensor")
+        .filter((id) => dc(id) === "temperature" && !measuresPower(id))
+        .slice(0, 3);
+
   // ----- the room's other devices: one entity each, the one that says what the device is; a
   // switch only where it is a plug (an outlet, or one that measures its power), not a relay
   // behind a lamp or a setting of a device
@@ -391,6 +410,7 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     presence,
     windows,
     temperature,
+    temperatureSensors,
     others,
   };
 };

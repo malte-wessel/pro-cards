@@ -21,7 +21,7 @@ const isOn = (entity: string) => ({ condition: "state", entity, state: "on" });
 
 // while the heating is off its schedule: its mode sensor in one of those states, else its climate
 // set by hand (or off); null where nothing says so
-const overridden = (room: Room) => {
+export const overridden = (room: Room) => {
   const h = room.heating;
   if (h.mode && h.overrides.length)
     return { condition: "state", entity: h.mode, state: h.overrides };
@@ -31,7 +31,7 @@ const overridden = (room: Room) => {
 };
 
 // what takes the heating back to its schedule: its button, else its climate set to auto
-const resumeAction = (room: Room) => {
+export const resumeAction = (room: Room) => {
   const r = room.heating.resume;
   if (!r) return null;
   if ("button" in r) {
@@ -73,9 +73,18 @@ const unitOf = (hass: StrategyHass, room: Room) => {
 };
 
 // the room's badges, on its poster and its pop-up's header
-export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
+// the badges a room's cards show, by group: someone in it, a window open, the heating off its
+// schedule or paused, heating
+export type BadgeGroup = "presence" | "windows" | "schedule" | "heating";
+const ALL_BADGES: readonly BadgeGroup[] = ["presence", "windows", "schedule", "heating"];
+
+export const roomBadges = (
+  hass: StrategyHass,
+  room: Room,
+  groups: readonly BadgeGroup[] = ALL_BADGES,
+): Config[] => {
   const badges: Config[] = [];
-  if (room.presence.length)
+  if (groups.includes("presence") && room.presence.length)
     badges.push({
       entity: room.presence[0],
       value: st(hass, "occupied"),
@@ -84,7 +93,7 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
       style: "soft",
       visibility: anyOn(room.presence),
     });
-  for (const w of room.windows) {
+  for (const w of groups.includes("windows") ? room.windows : []) {
     const icon =
       WINDOW_ICON[String(hass.states[w]?.attributes?.device_class)] ?? WINDOW_ICON.window;
     const open = { entity: w, icon, style: "soft" };
@@ -110,7 +119,7 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
   }
   // off its schedule: the mode sensor's own word for it (Manual, Boost, Timer …), else ours; a tap
   // takes it back to its schedule
-  const off = overridden(room);
+  const off = groups.includes("schedule") ? overridden(room) : null;
   if (off) {
     const resume = resumeAction(room);
     badges.push({
@@ -129,7 +138,7 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
     });
   }
   // a pause (a window open): when it heats again
-  if (room.heating.backOn)
+  if (groups.includes("schedule") && room.heating.backOn)
     badges.push({
       entity: room.heating.backOn,
       format: "clock",
@@ -140,7 +149,7 @@ export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
         { condition: "state", entity: room.heating.backOn, state_not: ["unknown", "unavailable"] },
       ],
     });
-  if (room.climate) {
+  if (groups.includes("heating") && room.climate) {
     const step = Number(hass.states[room.climate]?.attributes?.target_temp_step ?? 0.5);
     badges.push({
       entity: room.climate,

@@ -14,8 +14,10 @@ import {
 } from "../shared/strategy/index.ts";
 import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
 import { roomsOf, type Room } from "../shared/strategy/room.ts";
+import { climateSection } from "./climate.ts";
 import { lightsSection } from "./lights.ts";
 import {
+  DEFAULT_CLIMATE_HEADER,
   DEFAULT_HEADER,
   DEFAULT_LIGHTS_HEADER,
   HEADER_GROUPS,
@@ -33,6 +35,7 @@ const DOCS = "https://malte-wessel.github.io/pro-cards/";
 const HEADER = "pro-cards-header";
 const ROOMS = "pro-cards-rooms";
 const LIGHTS = "pro-cards-lights";
+const CLIMATE = "pro-cards-climate";
 const DASHBOARD = "pro-cards";
 
 const houseOf = (config: Config, type: string, hass: StrategyHass) => {
@@ -139,6 +142,20 @@ class LightsStrategy extends HTMLElement {
   }
 }
 
+class ClimateStrategy extends HTMLElement {
+  static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
+    const index = buildIndex(hass, strategyOptions(config, `custom:${CLIMATE}`));
+    const on = roomsOn(index, config.floor);
+    return climateSection(index, on.floor, on.rooms);
+  }
+  static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
+    return countChanged(oldHass, newHass);
+  }
+  static getStubConfig(hass: StrategyHass) {
+    return { ...RoomsStrategy.getStubConfig(hass), type: `custom:${CLIMATE}` };
+  }
+}
+
 // the views the dashboard strategy writes, by name: their sections and header badges by default
 const VIEWS = {
   home: {
@@ -156,6 +173,14 @@ const VIEWS = {
     parts: ["header", "rooms"],
     sections: ["header", "rooms"],
     badges: DEFAULT_LIGHTS_HEADER,
+  },
+  climate: {
+    path: "climate",
+    icon: "mdi:thermostat",
+    title: "climate",
+    parts: ["header", "rooms"],
+    sections: ["header", "rooms"],
+    badges: DEFAULT_CLIMATE_HEADER,
   },
 } as const;
 type ViewName = keyof typeof VIEWS;
@@ -195,7 +220,7 @@ class DashboardStrategy extends HTMLElement {
       const badges = headerBadges(header.badges, `${where}.header.badges`) ?? def.badges;
       const parts: Record<string, () => Config[]> = {
         header: () => [section({ type: `custom:${HEADER}`, ...options, badges })],
-        rooms: () => perFloor(name === "lights" ? LIGHTS : ROOMS),
+        rooms: () => perFloor(name === "lights" ? LIGHTS : name === "climate" ? CLIMATE : ROOMS),
       };
       return {
         title: st(hass, def.title),
@@ -278,4 +303,11 @@ registerStrategy(
   LightsStrategy,
   "Pro Cards lights",
   "A floor's lights from your areas: a light poster with the scenes and a pop-up for each room.",
+);
+registerStrategy(
+  "section",
+  CLIMATE,
+  ClimateStrategy,
+  "Pro Cards climate",
+  "A floor's rooms with heating: a climate poster and a pop-up for each room.",
 );
