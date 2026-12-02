@@ -237,21 +237,24 @@ export const layout = (columns: number, cards: Config[]): Config => ({
 
 export const tile = (config: Config): Config => ({ type: "custom:tile-card-pro", ...config });
 
-// a row of posters that stays one row: up to four beside each other on a wide screen (three where
-// the section spans two view columns), more swipe, exactly that many a page; on a phone they wrap
-// in twos
-export const posterRow = (cards: Config[]): Config => ({
-  type: "custom:swipe-card-pro",
-  unfold: 2,
-  // (a poster with little on it, a camera's picture, as tall as the others: three rows)
-  height: "rows",
-  breakpoints: {
-    "2": cards.length <= 3 ? { unfold: 3 } : { unfold: false, per_page: 3 },
-    "3": cards.length <= 4 ? { unfold: 4 } : { unfold: false, per_page: 4 },
-  },
-  grid_options: { columns: "full" },
-  cards,
-});
+// a row of posters that stays one row: `per` beside each other by the view columns the section
+// spans (four on a wide screen, three on two view columns, unless the view's grid says otherwise),
+// more swipe, exactly that many a page; on a phone they wrap in twos
+export const posterRow = (
+  cards: Config[],
+  per: Record<"2" | "3", number> = { "2": 3, "3": 4 },
+): Config => {
+  const at = (n: number) => (cards.length <= n ? { unfold: n } : { unfold: false, per_page: n });
+  return {
+    type: "custom:swipe-card-pro",
+    unfold: 2,
+    // (a poster with little on it, a camera's picture, as tall as the others: three rows)
+    height: "rows",
+    breakpoints: { "2": at(per["2"]), "3": at(per["3"]) },
+    grid_options: { columns: "full" },
+    cards,
+  };
+};
 
 export const action = (service: string, target: Record<string, unknown>) => ({
   action: "perform-action",

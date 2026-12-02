@@ -44,9 +44,9 @@ const en = {
   all_secure: "All secure",
   openings: "Windows & doors",
   locks: "Locks",
-  gates: "Gates",
   other_devices: "Other devices",
   detectors_ok: "All {n} detectors OK",
+  access: "Ways in",
 };
 
 type Key = keyof typeof en;
@@ -92,9 +92,9 @@ const de: Record<Key, string> = {
   all_secure: "Alles gesichert",
   openings: "Fenster & Türen",
   locks: "Schlösser",
-  gates: "Tore",
   other_devices: "Weitere Geräte",
   detectors_ok: "Alle {n} Melder in Ordnung",
+  access: "Zugänge",
 };
 
 const TABLES: Record<string, Record<Key, string>> = { en, de };
