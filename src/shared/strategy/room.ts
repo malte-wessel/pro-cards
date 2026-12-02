@@ -43,6 +43,9 @@ export interface Room {
   activeScene: string | null;
   sceneOptions: Record<string, string>;
   covers: string[];
+  // what lets someone in: its locks, and its doors, gates and garage doors that are covers
+  locks: string[];
+  gates: string[];
   climate: string | null;
   // how hard the heating works (0–100 %), for the ring around its icon
   heatingPower: string | null;
@@ -62,6 +65,7 @@ export interface Room {
 
 const COVER_CLASSES = new Set(["awning", "blind", "curtain", "shade", "shutter", "window"]);
 const WINDOW_CLASSES = new Set(["window", "door", "opening"]);
+const GATE_CLASSES = new Set(["gate", "garage", "door"]);
 const PRESENCE_CLASSES = new Set(["occupancy", "presence"]);
 const OTHER_DOMAINS = new Set([
   "switch",
@@ -107,6 +111,17 @@ const OVERRIDE_STATES = new Set(["manual", "timed", "timer", "boost", "off", "ov
 const HEATING_POWER = /heating_power|^heating$|pi_heating_demand|valve_position/;
 
 const DEFAULT_ICON = "mdi:texture-box";
+
+// a door or window contact's opening (not a fridge's door, nor a garage door's own sensor)
+export const isOpening = (index: HomeIndex, id: string) => {
+  const { hass } = index;
+  if (domainOf(id) !== "binary_sensor") return false;
+  if (!WINDOW_CLASSES.has(String(hass.states[id]?.attributes?.device_class ?? ""))) return false;
+  const device = hass.entities?.[id]?.device_id;
+  return (device ? (index.byDevice.get(device) ?? []) : []).every(
+    (other) => !!hass.entities?.[other]?.entity_category || CONTACT_DOMAINS.has(domainOf(other)),
+  );
+};
 
 export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
   const { hass } = index;
@@ -218,6 +233,13 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     hass.states,
   );
 
+  // ----- locks, and the doors, gates and garage doors that open by themselves
+  const locks = filterGroupsWithListedMembers(of("lock"), hass.states);
+  const gates = filterGroupsWithListedMembers(
+    of("cover").filter((id) => GATE_CLASSES.has(dc(id) ?? "")),
+    hass.states,
+  );
+
   // ----- climate: a wrapper, else a room's own, else the first; never one another wraps
   const wrapped = new Set(
     of("climate").flatMap((id) => (st(id)?.attributes?.underlying_entities as string[]) ?? []),
@@ -303,17 +325,11 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     }) ?? [];
 
   // ----- windows and doors of the room: the openings of door and window contacts
-  const contact = (id: string) => {
-    const device = entry(id)?.device_id;
-    return (device ? (index.byDevice.get(device) ?? []) : []).every(
-      (other) => !!entry(other)?.entity_category || CONTACT_DOMAINS.has(domainOf(other)),
-    );
-  };
   const windows =
     pick("windows", pins.windows, () =>
       // (a group of them counts once: its members, not the group beside them)
       filterGroupsWithListedMembers(
-        sensors.filter((id) => WINDOW_CLASSES.has(dc(id) ?? "") && contact(id)),
+        sensors.filter((id) => isOpening(index, id)),
         hass.states,
       ),
     ) ?? [];
@@ -404,6 +420,8 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
     activeScene,
     sceneOptions,
     covers,
+    locks,
+    gates,
     climate,
     heatingPower,
     heating,
@@ -421,7 +439,6 @@ export const isHidden = (index: HomeIndex, area: AreaInfo) =>
 
 // the covers outside the rooms, in the order of the areas (not the hidden ones): awnings, and what
 // opens to let someone in (a gate, a garage door, a door), which nothing moves with others
-const GATE_CLASSES = new Set(["gate", "garage", "door"]);
 export const outsideCovers = (index: HomeIndex) => {
   const { hass } = index;
   const ids = index.areas
@@ -446,9 +463,14 @@ export const isRoom = (room: Room) =>
   );
 
 // the rooms of the house, in the order of the areas; `on` keeps the areas a section shows (a
-// floor's), so a section works out its own rooms only
-export const roomsOf = (index: HomeIndex, on: (area: AreaInfo) => boolean = () => true): Room[] =>
+// floor's), so a section works out its own rooms only; `keep` the areas that make a room (a
+// view's own: the security view's areas with a door, a window or a lock)
+export const roomsOf = (
+  index: HomeIndex,
+  on: (area: AreaInfo) => boolean = () => true,
+  keep: (room: Room) => boolean = isRoom,
+): Room[] =>
   index.areas
     .filter((area) => on(area) && !isHidden(index, area))
     .map((area) => roomOf(index, area))
-    .filter(isRoom);
+    .filter(keep);

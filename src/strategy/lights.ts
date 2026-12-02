@@ -4,7 +4,7 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
-import { action, heading, layout, open, sceneTiles, tile } from "./room.ts";
+import { action, heading, layout, open, posterRow, sceneTiles, tile } from "./room.ts";
 import { st } from "./strings.ts";
 import { switchBadges, switchButtons, switchTiles } from "./switch.ts";
 
@@ -147,13 +147,7 @@ export const lightsSection = (index: HomeIndex, floor: FloorInfo | null, rooms: 
         badges: switchBadges(all, st(hass, "all_on"), st(hass, "all_off")),
         grid_options: { columns: "full" },
       },
-      {
-        type: "custom:layout-card-pro",
-        columns: 2,
-        breakpoints: { "2": { columns: 4, min_column_width: 240 } },
-        grid_options: { columns: "full" },
-        cards: lit.map((room) => lightPoster(hass, room)),
-      },
+      posterRow(lit.map((room) => lightPoster(hass, room))),
       ...lit.map((room) => lightPopup(hass, room)),
     ],
   };

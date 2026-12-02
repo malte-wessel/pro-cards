@@ -36,6 +36,17 @@ const en = {
   of_open: "of {n} open",
   all_up: "All up",
   all_down: "All down",
+  security: "Security",
+  alarm: "Alarm",
+  detectors: "Detectors",
+  cameras: "Cameras",
+  activity: "Activity",
+  all_secure: "All secure",
+  openings: "Windows & doors",
+  locks: "Locks",
+  gates: "Gates",
+  other_devices: "Other devices",
+  detectors_ok: "All {n} detectors OK",
 };
 
 type Key = keyof typeof en;
@@ -73,6 +84,17 @@ const de: Record<Key, string> = {
   of_open: "von {n} offen",
   all_up: "Alle auf",
   all_down: "Alle zu",
+  security: "Sicherheit",
+  alarm: "Alarmanlage",
+  detectors: "Melder",
+  cameras: "Kameras",
+  activity: "Aktivität",
+  all_secure: "Alles gesichert",
+  openings: "Fenster & Türen",
+  locks: "Schlösser",
+  gates: "Tore",
+  other_devices: "Weitere Geräte",
+  detectors_ok: "Alle {n} Melder in Ordnung",
 };
 
 const TABLES: Record<string, Record<Key, string>> = { en, de };

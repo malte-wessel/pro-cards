@@ -22,12 +22,20 @@ import {
   DEFAULT_COVERS_HEADER,
   DEFAULT_HEADER,
   DEFAULT_LIGHTS_HEADER,
+  DEFAULT_SECURITY_HEADER,
   HEADER_GROUPS,
   headerSection,
   roomsSection,
   type HeaderBadge,
   type HeaderGroup,
 } from "./sections.ts";
+import {
+  accessSection,
+  camerasSection,
+  columnsSection,
+  detectorsSection,
+  openingsSection,
+} from "./security.ts";
 import { st } from "./strings.ts";
 
 type Config = Record<string, unknown>;
@@ -39,6 +47,7 @@ const ROOMS = "pro-cards-rooms";
 const LIGHTS = "pro-cards-lights";
 const CLIMATE = "pro-cards-climate";
 const COVERS = "pro-cards-covers";
+const SECURITY = "pro-cards-security";
 const DASHBOARD = "pro-cards";
 
 const houseOf = (config: Config, type: string, hass: StrategyHass) => {
@@ -176,6 +185,35 @@ class CoversStrategy extends HTMLElement {
   }
 }
 
+// one part of the house's security (`part`): its windows and doors by room, its alarm panels,
+// locks and gates, its detectors, its cameras
+const SECURITY_PARTS: Record<string, (index: HomeIndex) => Config> = {
+  columns: columnsSection,
+  cameras: camerasSection,
+  openings: openingsSection,
+  access: accessSection,
+  detectors: detectorsSection,
+};
+class SecurityStrategy extends HTMLElement {
+  static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
+    const { part = "columns", ...rest } = config;
+    const type = `custom:${SECURITY}`;
+    const index = buildIndex(hass, strategyOptions(rest, type));
+    const make = typeof part === "string" ? SECURITY_PARTS[part] : undefined;
+    if (!make)
+      throw new Error(
+        `${type}: part ${String(part)} is none of ${Object.keys(SECURITY_PARTS).join(", ")}`,
+      );
+    return make(index);
+  }
+  static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
+    return countChanged(oldHass, newHass);
+  }
+  static getStubConfig() {
+    return { type: `custom:${SECURITY}`, part: "columns" };
+  }
+}
+
 // the views the dashboard strategy writes, by name: their sections and header badges by default
 const VIEWS = {
   home: {
@@ -209,6 +247,14 @@ const VIEWS = {
     parts: ["header", "rooms", "outside"],
     sections: ["header", "rooms", "outside"],
     badges: DEFAULT_COVERS_HEADER,
+  },
+  security: {
+    path: "security",
+    icon: "mdi:shield-home",
+    title: "security",
+    parts: ["header", "cameras", "columns", "openings", "access", "detectors"],
+    sections: ["header", "cameras", "columns"],
+    badges: DEFAULT_SECURITY_HEADER,
   },
 } as const;
 type ViewName = keyof typeof VIEWS;
@@ -250,11 +296,21 @@ class DashboardStrategy extends HTMLElement {
         header: () => [section({ type: `custom:${HEADER}`, ...options, badges })],
         rooms: () =>
           perFloor(
-            ({ lights: LIGHTS, climate: CLIMATE, covers: COVERS } as Record<string, string>)[
-              name
-            ] ?? ROOMS,
+            (
+              {
+                lights: LIGHTS,
+                climate: CLIMATE,
+                covers: COVERS,
+              } as Record<string, string>
+            )[name] ?? ROOMS,
           ),
         outside: () => [section({ type: `custom:${COVERS}`, outside: true, ...options })],
+        ...Object.fromEntries(
+          Object.keys(SECURITY_PARTS).map((part) => [
+            part,
+            () => [section({ type: `custom:${SECURITY}`, part, ...options })],
+          ]),
+        ),
       };
       return {
         title: st(hass, def.title),
@@ -351,4 +407,11 @@ registerStrategy(
   CoversStrategy,
   "Pro Cards covers",
   "A floor's rooms with covers: a poster drawing each room's cover and a pop-up for each room.",
+);
+registerStrategy(
+  "section",
+  SECURITY,
+  SecurityStrategy,
+  "Pro Cards security",
+  "The house's windows and doors by room, detectors, alarm panels, locks and gates beside the last day's activity; or one of them, or its cameras.",
 );

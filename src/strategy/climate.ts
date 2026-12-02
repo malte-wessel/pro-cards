@@ -5,7 +5,16 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
-import { heading, layout, open, overridden, resumeAction, roomBadges, tile } from "./room.ts";
+import {
+  heading,
+  layout,
+  open,
+  overridden,
+  posterRow,
+  resumeAction,
+  roomBadges,
+  tile,
+} from "./room.ts";
 import { st } from "./strings.ts";
 
 type Config = CardConfigBase;
@@ -108,13 +117,7 @@ export const climateSection = (
         ...(floor?.icon && { icon: floor.icon }),
         grid_options: { columns: "full" },
       },
-      {
-        type: "custom:layout-card-pro",
-        columns: 2,
-        breakpoints: { "2": { columns: 4, min_column_width: 240 } },
-        grid_options: { columns: "full" },
-        cards: heated.map((room) => climatePoster(hass, room)),
-      },
+      posterRow(heated.map((room) => climatePoster(hass, room))),
       ...heated.map((room) => climatePopup(hass, room)),
     ],
   };

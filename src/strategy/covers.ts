@@ -5,7 +5,7 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import { outsideCovers, type Room } from "../shared/strategy/room.ts";
-import { action, heading, layout, open, tile } from "./room.ts";
+import { action, heading, layout, open, posterRow, tile } from "./room.ts";
 import { st } from "./strings.ts";
 
 type Config = CardConfigBase;
@@ -89,14 +89,6 @@ export const coverPopup = (hass: StrategyHass, room: Room): Config => {
   };
 };
 
-const posters = (cards: Config[]): Config => ({
-  type: "custom:layout-card-pro",
-  columns: 2,
-  breakpoints: { "2": { columns: 4, min_column_width: 240 } },
-  grid_options: { columns: "full" },
-  cards,
-});
-
 // a floor's covers (null: the rooms without a floor): its heading with up and down for the
 // floor, the posters, the pop-ups
 export const coversSection = (index: HomeIndex, floor: FloorInfo | null, rooms: Room[]): Config => {
@@ -126,7 +118,7 @@ export const coversSection = (index: HomeIndex, floor: FloorInfo | null, rooms: 
         ],
         grid_options: { columns: "full" },
       },
-      posters(shaded.map((room) => coverPoster(hass, room))),
+      posterRow(shaded.map((room) => coverPoster(hass, room))),
       ...shaded.map((room) => coverPopup(hass, room)),
     ],
   };
@@ -147,7 +139,7 @@ export const outsideSection = (index: HomeIndex): Config => {
         icon: "mdi:home-export-outline",
         grid_options: { columns: "full" },
       },
-      posters([
+      posterRow([
         ...awnings.map((entity) => ({
           type: "custom:poster-card-pro",
           entity,

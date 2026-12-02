@@ -3,9 +3,11 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex } from "../shared/strategy/index.ts";
 import { outsideCovers, type Room } from "../shared/strategy/room.ts";
+import { healthOf, securityOf } from "../shared/strategy/security.ts";
 import { roomShades } from "./covers.ts";
 import { hasLights, roomLights } from "./lights.ts";
-import { roomPopup, roomPoster } from "./room.ts";
+import { posterRow, roomPopup, roomPoster } from "./room.ts";
+import { ACTIVITY_HASH, activityPopup, insecure, trackedPeople, watchedOf } from "./security.ts";
 import { st } from "./strings.ts";
 import { anyLightOn } from "./switch.ts";
 
@@ -25,6 +27,12 @@ export const HEADER_GROUPS = [
   "covers_open",
   "covers_moving",
   "awnings",
+  "alarms",
+  "alarm_panels",
+  "not_secure",
+  "secure",
+  "detector_care",
+  "activity",
 ] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
@@ -35,6 +43,12 @@ export const DEFAULT_COVERS_HEADER: readonly HeaderBadge[] = [
   "covers_open",
   "covers_moving",
   "awnings",
+];
+export const DEFAULT_SECURITY_HEADER: readonly HeaderBadge[] = [
+  "alarms",
+  "alarm_panels",
+  "not_secure",
+  "secure",
 ];
 export const DEFAULT_CLIMATE_HEADER: readonly HeaderBadge[] = [
   "heating",
@@ -51,21 +65,13 @@ export const headerSection = (
   const groups: Record<HeaderGroup, () => Config[]> = {
     // people: not the ones hidden in Home Assistant, nor the ones without a tracker (users only
     // for automations, a dashboard's account: they are never home nor away)
-    people: () => {
-      const tracked = (id: string) => {
-        const trackers = hass.states[id]?.attributes?.device_trackers;
-        return !Array.isArray(trackers) || trackers.length > 0;
-      };
-      return Object.keys(hass.states)
-        .filter((id) => id.startsWith("person.") && !hass.entities?.[id]?.hidden && tracked(id))
-        .sort()
-        .map((id) => ({
-          entity: id,
-          icon: { type: "image" },
-          show_name: true,
-          rules: [{ state: "home", color: "green" }],
-        }));
-    },
+    people: () =>
+      trackedPeople(hass).map((id) => ({
+        entity: id,
+        icon: { type: "image" },
+        show_name: true,
+        rules: [{ state: "home", color: "green" }],
+      })),
     // each room while someone is in it
     rooms: () =>
       rooms
@@ -226,7 +232,81 @@ export const headerSection = (
         visibility: [{ condition: "state", entity, state_not: ["closed", "unavailable"] }],
         tap_action: { action: "more-info" },
       })),
+    // each detector while it alerts (smoke, gas, a leak …)
+    alarms: () =>
+      securityOf(index).detectors.map((entity) => ({
+        entity,
+        show_name: true,
+        color: "red",
+        visibility: [{ condition: "state", entity, state: "on" }],
+        tap_action: { action: "more-info" },
+      })),
+    // each alarm panel, armed or not
+    alarm_panels: () =>
+      securityOf(index).panels.map((entity) => ({
+        entity,
+        show_name: true,
+        tap_action: { action: "more-info" },
+      })),
+    // how many doors, windows, gates and locks are open, while any is
+    not_secure: () => {
+      const watched = watchedOf(index);
+      return watched.length
+        ? [
+            {
+              name: st(hass, "windows_open"),
+              show_name: true,
+              icon: "mdi:shield-alert-outline",
+              color: "orange",
+              value: { count: watched },
+              visibility: anyOf(watched.map(insecure)),
+            },
+          ]
+        : [];
+    },
+    // while every door, window and gate is shut and every lock locked
+    secure: () => {
+      const watched = watchedOf(index);
+      return watched.length
+        ? [
+            {
+              value: st(hass, "all_secure"),
+              icon: "mdi:shield-check-outline",
+              color: "green",
+              visibility: [
+                {
+                  condition: "not",
+                  conditions: [{ condition: "or", conditions: watched.map(insecure) }],
+                },
+              ],
+            },
+          ]
+        : [];
+    },
+    // a detector's low battery or fault, while it says so
+    detector_care: () =>
+      securityOf(index)
+        .detectors.flatMap((d) => healthOf(index, d))
+        .map((entity) => ({
+          entity,
+          show_name: true,
+          color: "amber",
+          visibility: [{ condition: "state", entity, state: "on" }],
+          tap_action: { action: "more-info" },
+        })),
+    // the last day's activity: its pop-up (written below)
+    activity: () =>
+      activity
+        ? [
+            {
+              value: st(hass, "activity"),
+              icon: "mdi:history",
+              tap_action: { action: "navigate", navigation_path: `#${ACTIVITY_HASH}` },
+            },
+          ]
+        : [],
   };
+  const activity = spec.includes("activity") ? activityPopup(index) : null;
   const badges = spec.flatMap((b) => (typeof b === "string" ? groups[b]() : [b]));
   return {
     type: "grid",
@@ -238,6 +318,7 @@ export const headerSection = (
         badge_size: "l",
         grid_options: { columns: "full" },
       },
+      ...(activity ? [activity] : []),
     ],
   };
 };
@@ -255,13 +336,7 @@ export const roomsSection = (index: HomeIndex, floor: FloorInfo | null, rooms: R
         ...(floor?.icon && { icon: floor.icon }),
         grid_options: { columns: "full" },
       },
-      {
-        type: "custom:layout-card-pro",
-        columns: 2,
-        breakpoints: { "2": { columns: 4, min_column_width: 240 } },
-        grid_options: { columns: "full" },
-        cards: rooms.map((room) => roomPoster(hass, room)),
-      },
+      posterRow(rooms.map((room) => roomPoster(hass, room))),
       ...rooms.map((room) => roomPopup(hass, room)),
     ],
   };
