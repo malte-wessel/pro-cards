@@ -42,6 +42,48 @@ export interface HeatingOptions {
   back_on?: string | false;
 }
 
+// how a view lays out its rooms' posters: a row per floor or all rooms in one, more than fit a row
+// swiping or wrapping into the next, the floors' headings shown or not
+export interface RoomLayout {
+  by: "floor" | "none";
+  overflow: "swipe" | "wrap";
+  floor_headings: boolean;
+}
+export const DEFAULT_ROOM_LAYOUT: RoomLayout = {
+  by: "floor",
+  overflow: "swipe",
+  floor_headings: true,
+};
+
+// `room_layout` as written (left out: undefined), checked; `under` the one it is written over (the
+// dashboard's under a view's), the defaults under all
+export const roomLayoutOf = (
+  raw: unknown,
+  where: string,
+  under: RoomLayout = DEFAULT_ROOM_LAYOUT,
+): RoomLayout => {
+  if (raw === undefined || raw === null) return under;
+  if (!isObject(raw)) throw new Error(`${where} has by, overflow and floor_headings`);
+  const out = { ...under };
+  for (const [k, v] of Object.entries(raw)) {
+    const at = `${where}.${k}`;
+    if (k === "by") {
+      if (v !== "floor" && v !== "none") throw new Error(`${at} is floor or none`);
+      out.by = v;
+    } else if (k === "overflow") {
+      if (v !== "swipe" && v !== "wrap") throw new Error(`${at} is swipe or wrap`);
+      out.overflow = v;
+    } else if (k === "floor_headings") {
+      if (typeof v !== "boolean") throw new Error(`${at} is true or false`);
+      out.floor_headings = v;
+    } else throw new Error(`${at} is not an option (by, overflow, floor_headings)`);
+  }
+  return out;
+};
+
+// whether the rooms' floors show their headings (and the actions on them)
+export const floorHeadings = (l: RoomLayout) => l.by === "floor" && l.floor_headings;
+
 // the key of the options every room takes (a room's own win over them)
 export const ALL_ROOMS = "_";
 

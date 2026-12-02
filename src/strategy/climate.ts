@@ -5,16 +5,8 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
-import {
-  heading,
-  layout,
-  open,
-  overridden,
-  posterRow,
-  resumeAction,
-  roomBadges,
-  tile,
-} from "./room.ts";
+import { heading, layout, open, overridden, resumeAction, roomBadges, tile } from "./room.ts";
+import { roomBand, type RoomBand } from "./compile.ts";
 import { st } from "./strings.ts";
 
 type Config = CardConfigBase;
@@ -104,21 +96,19 @@ export const climateSection = (
   index: HomeIndex,
   floor: FloorInfo | null,
   rooms: Room[],
+  band: RoomBand,
 ): Config => {
   const { hass } = index;
   const heated = rooms.filter(hasClimate);
-  if (!heated.length) return { type: "grid", cards: [], disabled: true };
-  return {
-    type: "grid",
-    cards: [
-      {
-        type: "custom:heading-card-pro",
-        title: floor?.name ?? st(hass, "other_rooms"),
-        ...(floor?.icon && { icon: floor.icon }),
-        grid_options: { columns: "full" },
-      },
-      posterRow(heated.map((room) => climatePoster(hass, room))),
-      ...heated.map((room) => climatePopup(hass, room)),
-    ],
-  };
+  return roomBand(
+    band,
+    {
+      type: "custom:heading-card-pro",
+      title: floor?.name ?? st(hass, "other_rooms"),
+      ...(floor?.icon && { icon: floor.icon }),
+      grid_options: { columns: "full" },
+    },
+    heated.map((room) => climatePoster(hass, room)),
+    heated.map((room) => climatePopup(hass, room)),
+  );
 };

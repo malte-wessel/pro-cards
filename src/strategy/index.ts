@@ -12,11 +12,17 @@ import {
   type HomeIndex,
   type StrategyHass,
 } from "../shared/strategy/index.ts";
-import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
-import { roomsOf, type Room } from "../shared/strategy/room.ts";
-import { climateSection } from "./climate.ts";
-import { coversSection, outsideSection } from "./covers.ts";
-import { lightsSection } from "./lights.ts";
+import {
+  floorHeadings,
+  roomLayoutOf,
+  strategyOptions,
+  writtenOptions,
+} from "../shared/strategy/options.ts";
+import { outsideCovers, roomsOf, type Room } from "../shared/strategy/room.ts";
+import { countsOf, type RoomBand } from "./compile.ts";
+import { climateSection, hasClimate } from "./climate.ts";
+import { coversSection, hasShades, outsideSection } from "./covers.ts";
+import { hasLights, lightsSection } from "./lights.ts";
 import {
   DEFAULT_CLIMATE_HEADER,
   DEFAULT_COVERS_HEADER,
@@ -31,10 +37,11 @@ import {
 } from "./sections.ts";
 import {
   accessSection,
+  alarmSection,
   camerasSection,
-  columnsSection,
   detectorsSection,
   openingsSection,
+  securityColumnsSection,
 } from "./security.ts";
 import { st } from "./strings.ts";
 
@@ -109,6 +116,24 @@ const viewSections = (
 const countChanged = (oldHass: StrategyHass | undefined, newHass: StrategyHass) =>
   !oldHass || Object.keys(oldHass.states).length !== Object.keys(newHass.states).length;
 
+// how a view lays out its rooms (the section's `room_layout`) and the counts every band of the view
+// takes: as many as its largest band has posters (`keep`: the rooms the view shows; `extra`: the
+// posters of a band besides the rooms', the covers' outside), so every section of a view agrees
+const bandOf = (
+  index: HomeIndex,
+  config: Config,
+  where: string,
+  keep: (room: Room) => boolean,
+  extra = 0,
+): RoomBand => {
+  const layout = roomLayoutOf(config.room_layout, `${where}: room_layout`);
+  const rooms = roomsOf(index).filter(keep);
+  const perFloor = new Map<string | null, number>();
+  for (const r of rooms) perFloor.set(r.area.floor, (perFloor.get(r.area.floor) ?? 0) + 1);
+  const sizes = layout.by === "none" ? [rooms.length] : [...perFloor.values()];
+  return { layout, counts: countsOf(null, Math.max(extra, ...sizes, 0)) };
+};
+
 class HeaderStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const { index, rooms } = houseOf(config, `custom:${HEADER}`, hass);
@@ -126,7 +151,12 @@ class RoomsStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const index = buildIndex(hass, strategyOptions(config, `custom:${ROOMS}`));
     const on = roomsOn(index, config.floor);
-    return roomsSection(index, on.floor, on.rooms);
+    return roomsSection(
+      index,
+      on.floor,
+      on.rooms,
+      bandOf(index, config, `custom:${ROOMS}`, () => true),
+    );
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
     return countChanged(oldHass, newHass);
@@ -144,7 +174,12 @@ class LightsStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const index = buildIndex(hass, strategyOptions(config, `custom:${LIGHTS}`));
     const on = roomsOn(index, config.floor);
-    return lightsSection(index, on.floor, on.rooms);
+    return lightsSection(
+      index,
+      on.floor,
+      on.rooms,
+      bandOf(index, config, `custom:${LIGHTS}`, hasLights),
+    );
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
     return countChanged(oldHass, newHass);
@@ -158,7 +193,12 @@ class ClimateStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const index = buildIndex(hass, strategyOptions(config, `custom:${CLIMATE}`));
     const on = roomsOn(index, config.floor);
-    return climateSection(index, on.floor, on.rooms);
+    return climateSection(
+      index,
+      on.floor,
+      on.rooms,
+      bandOf(index, config, `custom:${CLIMATE}`, hasClimate),
+    );
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
     return countChanged(oldHass, newHass);
@@ -173,9 +213,17 @@ class CoversStrategy extends HTMLElement {
   static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
     const { outside, ...rest } = config;
     const index = buildIndex(hass, strategyOptions(rest, `custom:${COVERS}`));
-    if (outside === true) return outsideSection(index);
+    const { awnings, gates } = outsideCovers(index);
+    const band = bandOf(
+      index,
+      config,
+      `custom:${COVERS}`,
+      (room) => hasShades(hass, room),
+      awnings.length + gates.length,
+    );
+    if (outside === true) return outsideSection(index, band);
     const on = roomsOn(index, config.floor);
-    return coversSection(index, on.floor, on.rooms);
+    return coversSection(index, on.floor, on.rooms, band);
   }
   static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
     return countChanged(oldHass, newHass);
@@ -188,7 +236,8 @@ class CoversStrategy extends HTMLElement {
 // one part of the house's security (`part`): its windows and doors by room, its alarm panels,
 // locks and gates, its detectors, its cameras
 const SECURITY_PARTS: Record<string, (index: HomeIndex) => Config> = {
-  columns: columnsSection,
+  columns: securityColumnsSection,
+  alarm: alarmSection,
   cameras: camerasSection,
   openings: openingsSection,
   access: accessSection,
@@ -252,8 +301,8 @@ const VIEWS = {
     path: "security",
     icon: "mdi:shield-home",
     title: "security",
-    parts: ["header", "cameras", "columns", "openings", "access", "detectors"],
-    sections: ["header", "cameras", "columns"],
+    parts: ["header", "alarm", "cameras", "columns", "openings", "access", "detectors"],
+    sections: ["header", "alarm", "cameras", "columns"],
     badges: DEFAULT_SECURITY_HEADER,
   },
 } as const;
@@ -272,10 +321,10 @@ class DashboardStrategy extends HTMLElement {
     const section = (strategy: Config) => ({ strategy, column_span: span });
     // the floor sections of a kind, and the rooms without a floor last
     const floors = index.floors.filter((f) => rooms.some((r) => r.area.floor === f.id));
-    const perFloor = (kind: string) => [
-      ...floors.map((f) => section({ type: `custom:${kind}`, floor: f.id, ...options })),
+    const perFloor = (kind: string, opts: Config) => [
+      ...floors.map((f) => section({ type: `custom:${kind}`, floor: f.id, ...opts })),
       ...(rooms.some((r) => !r.area.floor)
-        ? [section({ type: `custom:${kind}`, floor: false, ...options })]
+        ? [section({ type: `custom:${kind}`, floor: false, ...opts })]
         : []),
     ];
     const view = (name: ViewName) => {
@@ -284,27 +333,48 @@ class DashboardStrategy extends HTMLElement {
       const own = config[name];
       if (own !== undefined && !isObject(own)) throw new Error(`${where} has sections and header`);
       const o = isObject(own) ? own : {};
-      const other = Object.keys(o).find((k) => k !== "sections" && k !== "header");
-      if (other) throw new Error(`${where}.${other} is not an option (sections, header)`);
+      const other = Object.keys(o).find(
+        (k) => k !== "sections" && k !== "header" && k !== "room_layout",
+      );
+      if (other)
+        throw new Error(`${where}.${other} is not an option (sections, header, room_layout)`);
+      // the rooms' layout: the view's over the dashboard's
+      const roomLayout = roomLayoutOf(
+        o.room_layout,
+        `${where}.room_layout`,
+        roomLayoutOf(config.room_layout, `${type}: room_layout`),
+      );
+      const withLayout = { ...options, room_layout: roomLayout };
       if (o.header !== undefined && !isObject(o.header))
         throw new Error(`${where}.header has badges`);
       const header = isObject(o.header) ? o.header : {};
       const extra = Object.keys(header).find((k) => k !== "badges");
       if (extra) throw new Error(`${where}.header.${extra} is not an option (badges)`);
-      const badges = headerBadges(header.badges, `${where}.header.badges`) ?? def.badges;
+      // (a floor's actions go to the header where the floors show no heading)
+      const floorActions: HeaderGroup[] = floorHeadings(roomLayout)
+        ? []
+        : name === "lights"
+          ? ["lights_switch"]
+          : name === "covers"
+            ? ["covers_up_down"]
+            : [];
+      const badges = headerBadges(header.badges, `${where}.header.badges`) ?? [
+        ...def.badges,
+        ...floorActions,
+      ];
       const parts: Record<string, () => Config[]> = {
         header: () => [section({ type: `custom:${HEADER}`, ...options, badges })],
-        rooms: () =>
-          perFloor(
-            (
-              {
-                lights: LIGHTS,
-                climate: CLIMATE,
-                covers: COVERS,
-              } as Record<string, string>
-            )[name] ?? ROOMS,
-          ),
-        outside: () => [section({ type: `custom:${COVERS}`, outside: true, ...options })],
+        rooms: () => {
+          const kind =
+            ({ lights: LIGHTS, climate: CLIMATE, covers: COVERS } as Record<string, string>)[
+              name
+            ] ?? ROOMS;
+          // (every room in one band: one section of all of them)
+          return roomLayout.by === "none"
+            ? [section({ type: `custom:${kind}`, ...withLayout })]
+            : perFloor(kind, withLayout);
+        },
+        outside: () => [section({ type: `custom:${COVERS}`, outside: true, ...withLayout })],
         ...Object.fromEntries(
           Object.keys(SECURITY_PARTS).map((part) => [
             part,

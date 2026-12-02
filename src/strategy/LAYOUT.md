@@ -124,14 +124,18 @@ in Lights, a history aside in Climate.
 
 ## Code
 
-- `src/shared/strategy/layout.ts` (pure, tested once the design settles): a scaffold of filled slots
-  → a plan (N per breakpoint, each block's column per breakpoint).
-- `src/strategy/compile.ts`: plan → the sections and cards (heading cards, `posterRow`, the layout
-  card with its pins).
-- Each view declares its scaffold and fills its slots instead of building sections. `index.ts` asks
-  the compiler for a view's sections; the section strategies (`custom:pro-cards-*` with `floor` /
-  `part`) stay for one's own dashboards.
-- The options: `room_layout` at the top and per view, checked in `src/shared/strategy/options.ts`.
+- `src/shared/strategy/plan.ts` (pure, tested once the design settles): `planColumns` (topics into
+  k columns), `planGrid` (a view's counts and columns per breakpoint), `bandCounts` (a bands-only
+  view's counts).
+- `src/strategy/compile.ts`: plan → the sections and cards: `bandSection` / `roomBand` (heading,
+  `posterRow`, pop-ups), `columnsSection` (the layout card with its pins), `topicSection` (a topic
+  alone, for one's own dashboard), `countsOf`.
+- The views fill their slots: a room view's floor section is a `roomBand`, the security view's
+  alarm and cameras are bands, its columns a `columnsSection` of its topics beside the log. Every
+  section of a view works out the same counts on its own (`bandOf` in `index.ts`, `countsOfView` in
+  `security.ts`), so the section strategies stay independent.
+- `room_layout`: `src/shared/strategy/options.ts` (`roomLayoutOf`, `floorHeadings`), at the top and
+  per view, passed to the view's sections.
 
 ## Decided
 

@@ -4,7 +4,8 @@
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import type { Room } from "../shared/strategy/room.ts";
-import { action, heading, layout, open, posterRow, sceneTiles, tile } from "./room.ts";
+import { action, heading, layout, open, sceneTiles, tile } from "./room.ts";
+import { roomBand, type RoomBand } from "./compile.ts";
 import { st } from "./strings.ts";
 import { switchBadges, switchButtons, switchTiles } from "./switch.ts";
 
@@ -132,23 +133,25 @@ export const lightPopup = (hass: StrategyHass, room: Room): Config => {
 
 // a floor's lights (null: the rooms without a floor): its heading with the floor's switch, the
 // light posters, the light pop-ups
-export const lightsSection = (index: HomeIndex, floor: FloorInfo | null, rooms: Room[]): Config => {
+export const lightsSection = (
+  index: HomeIndex,
+  floor: FloorInfo | null,
+  rooms: Room[],
+  band: RoomBand,
+): Config => {
   const { hass } = index;
   const lit = rooms.filter(hasLights);
-  if (!lit.length) return { type: "grid", cards: [], disabled: true };
   const all = lit.flatMap(roomLights);
-  return {
-    type: "grid",
-    cards: [
-      {
-        type: "custom:heading-card-pro",
-        title: floor?.name ?? st(hass, "other_rooms"),
-        ...(floor?.icon && { icon: floor.icon }),
-        badges: switchBadges(all, st(hass, "all_on"), st(hass, "all_off")),
-        grid_options: { columns: "full" },
-      },
-      posterRow(lit.map((room) => lightPoster(hass, room))),
-      ...lit.map((room) => lightPopup(hass, room)),
-    ],
-  };
+  return roomBand(
+    band,
+    {
+      type: "custom:heading-card-pro",
+      title: floor?.name ?? st(hass, "other_rooms"),
+      ...(floor?.icon && { icon: floor.icon }),
+      badges: switchBadges(all, st(hass, "all_on"), st(hass, "all_off")),
+      grid_options: { columns: "full" },
+    },
+    lit.map((room) => lightPoster(hass, room)),
+    lit.map((room) => lightPopup(hass, room)),
+  );
 };

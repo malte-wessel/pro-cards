@@ -52,3 +52,65 @@ export const planColumns = (
   walk(1, cols - 1, []);
   return best;
 };
+
+// ----- a view's grid: how many columns at each breakpoint, the same for every row of the view
+
+// the view columns a breakpoint counts (a tablet's two, three and more on a wide screen)
+export type Breakpoint = "2" | "3";
+export type Counts = Record<Breakpoint, number>;
+const BREAKPOINTS: readonly Breakpoint[] = ["2", "3"];
+
+// a view of poster rows only: four on a wide screen, three on a tablet, but never more than its
+// largest row has posters (two at least: one poster across the whole view is no row)
+export const bandCounts = (largest: number): Counts => ({
+  "2": Math.max(2, Math.min(3, largest)),
+  "3": Math.max(2, Math.min(4, largest)),
+});
+
+// the counts a view with columns may choose from, by breakpoint
+const CHOICES: Record<Breakpoint, readonly number[]> = { "2": [2, 3], "3": [2, 3, 4] };
+// a topic taller than this (about two screens) cannot be read whole anyway: only it may be split
+// over columns, between its pieces
+export const SPLIT_ROWS = 20;
+// how much shorter, in rows, a further column has to make the view: more columns, narrower and
+// emptier, only where they pay
+export const COLUMN_GAIN = 2;
+
+export interface GridPlan {
+  count: Counts;
+  // the column (0 …) of each piece, by breakpoint; the aside, where there is one, is column 0 and
+  // the pieces start after it
+  cols: Record<Breakpoint, number[]>;
+}
+
+// the grid of a view's columns: its pieces (heights, in reading order, `topics` the topic of each)
+// beside an aside of `aside` rows (null: none). Of the counts there is a choice of, the one that
+// leaves no column empty and splits no topic that can be read whole, with the shortest tallest
+// column; a further column only where it makes the view COLUMN_GAIN rows shorter. Null: no pieces.
+export const planGrid = (
+  heights: readonly number[],
+  topics: readonly unknown[],
+  aside: number | null,
+): GridPlan | null => {
+  if (!heights.length) return null;
+  const first = aside === null ? 0 : 1;
+  const total = (t: unknown) => heights.reduce((n, h, i) => (topics[i] === t ? n + h : n), 0);
+  const tall = new Set(topics.filter((t) => total(t) > SPLIT_ROWS));
+  const at = (bp: Breakpoint) => {
+    let best: { count: number; cols: number[]; height: number } | null = null;
+    for (const count of CHOICES[bp]) {
+      const plan = planColumns(heights, topics, count - first, (t) => tall.has(t));
+      if (!plan) continue;
+      const height = Math.max(plan.tallest, aside ?? 0);
+      if (!best || height <= best.height - COLUMN_GAIN)
+        best = { count, cols: plan.cols.map((c) => c + first), height };
+    }
+    // (always one: a single column beside the aside takes everything)
+    return best ?? { count: 1 + first, cols: heights.map(() => first), height: 0 };
+  };
+  const plans = BREAKPOINTS.map(at);
+  return {
+    count: { "2": plans[0].count, "3": plans[1].count },
+    cols: { "2": plans[0].cols, "3": plans[1].cols },
+  };
+};

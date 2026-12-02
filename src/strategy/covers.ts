@@ -6,6 +6,7 @@ import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex, StrategyHass } from "../shared/strategy/index.ts";
 import { outsideCovers, type Room } from "../shared/strategy/room.ts";
 import { action, heading, layout, open, posterRow, tile } from "./room.ts";
+import { roomBand, type RoomBand } from "./compile.ts";
 import { st } from "./strings.ts";
 
 type Config = CardConfigBase;
@@ -91,42 +92,47 @@ export const coverPopup = (hass: StrategyHass, room: Room): Config => {
 
 // a floor's covers (null: the rooms without a floor): its heading with up and down for the
 // floor, the posters, the pop-ups
-export const coversSection = (index: HomeIndex, floor: FloorInfo | null, rooms: Room[]): Config => {
+export const coversSection = (
+  index: HomeIndex,
+  floor: FloorInfo | null,
+  rooms: Room[],
+  band: RoomBand,
+): Config => {
   const { hass } = index;
   const shaded = rooms.filter((room) => hasShades(hass, room));
-  if (!shaded.length) return { type: "grid", cards: [], disabled: true };
   const all = shaded.flatMap((room) => roomShades(hass, room));
-  return {
-    type: "grid",
-    cards: [
-      {
-        type: "custom:heading-card-pro",
-        title: floor?.name ?? st(hass, "other_rooms"),
-        ...(floor?.icon && { icon: floor.icon }),
-        // (a heading's badge says what it does: up and down, the posters stop)
-        badges: [
-          {
-            value: st(hass, "all_up"),
-            icon: "mdi:arrow-up",
-            tap_action: action("cover.open_cover", { entity_id: all }),
-          },
-          {
-            value: st(hass, "all_down"),
-            icon: "mdi:arrow-down",
-            tap_action: action("cover.close_cover", { entity_id: all }),
-          },
-        ],
-        grid_options: { columns: "full" },
-      },
-      posterRow(shaded.map((room) => coverPoster(hass, room))),
-      ...shaded.map((room) => coverPopup(hass, room)),
-    ],
-  };
+  return roomBand(
+    band,
+    {
+      type: "custom:heading-card-pro",
+      title: floor?.name ?? st(hass, "other_rooms"),
+      ...(floor?.icon && { icon: floor.icon }),
+      // (a heading's badge says what it does: up and down, the posters stop)
+      badges: upDownBadges(hass, all),
+      grid_options: { columns: "full" },
+    },
+    shaded.map((room) => coverPoster(hass, room)),
+    shaded.map((room) => coverPopup(hass, room)),
+  );
 };
+
+// all up and all down for some covers, as a heading's badges
+export const upDownBadges = (hass: StrategyHass, ids: string[]): Config[] => [
+  {
+    value: st(hass, "all_up"),
+    icon: "mdi:arrow-up",
+    tap_action: action("cover.open_cover", { entity_id: ids }),
+  },
+  {
+    value: st(hass, "all_down"),
+    icon: "mdi:arrow-down",
+    tap_action: action("cover.close_cover", { entity_id: ids }),
+  },
+];
 
 // outside: the awnings with their own buttons, the gates and garage doors without any (a tap
 // opens their dialog)
-export const outsideSection = (index: HomeIndex): Config => {
+export const outsideSection = (index: HomeIndex, band: RoomBand): Config => {
   const { hass } = index;
   const { awnings, gates } = outsideCovers(index);
   if (!awnings.length && !gates.length) return { type: "grid", cards: [], disabled: true };
@@ -139,22 +145,26 @@ export const outsideSection = (index: HomeIndex): Config => {
         icon: "mdi:home-export-outline",
         grid_options: { columns: "full" },
       },
-      posterRow([
-        ...awnings.map((entity) => ({
-          type: "custom:poster-card-pro",
-          entity,
-          status: false,
-          tap_action: { action: "more-info" },
-        })),
-        ...gates.map((entity) => ({
-          type: "custom:poster-card-pro",
-          entity,
-          // (nor does its icon open it)
-          icon: { tap_action: { action: "more-info" } },
-          control: false,
-          tap_action: { action: "more-info" },
-        })),
-      ]),
+      posterRow(
+        [
+          ...awnings.map((entity) => ({
+            type: "custom:poster-card-pro",
+            entity,
+            status: false,
+            tap_action: { action: "more-info" },
+          })),
+          ...gates.map((entity) => ({
+            type: "custom:poster-card-pro",
+            entity,
+            // (nor does its icon open it)
+            icon: { tap_action: { action: "more-info" } },
+            control: false,
+            tap_action: { action: "more-info" },
+          })),
+        ],
+        band.counts,
+        band.layout.overflow,
+      ),
     ],
   };
 };

@@ -237,14 +237,16 @@ export const layout = (columns: number, cards: Config[]): Config => ({
 
 export const tile = (config: Config): Config => ({ type: "custom:tile-card-pro", ...config });
 
-// a row of posters that stays one row: `per` beside each other by the view columns the section
-// spans (four on a wide screen, three on two view columns, unless the view's grid says otherwise),
-// more swipe, exactly that many a page; on a phone they wrap in twos
+// a row of posters: `per` beside each other by the view columns the section spans (four on a wide
+// screen, three on two view columns, unless the view's grid says otherwise); more swipe, exactly
+// that many a page, or (`wrap`) break into the next row; on a phone they wrap in twos
 export const posterRow = (
   cards: Config[],
   per: Record<"2" | "3", number> = { "2": 3, "3": 4 },
+  overflow: "swipe" | "wrap" = "swipe",
 ): Config => {
-  const at = (n: number) => (cards.length <= n ? { unfold: n } : { unfold: false, per_page: n });
+  const at = (n: number) =>
+    overflow === "wrap" || cards.length <= n ? { unfold: n } : { unfold: false, per_page: n };
   return {
     type: "custom:swipe-card-pro",
     unfold: 2,

@@ -4,12 +4,13 @@ import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex } from "../shared/strategy/index.ts";
 import { outsideCovers, type Room } from "../shared/strategy/room.ts";
 import { healthOf, securityOf } from "../shared/strategy/security.ts";
-import { roomShades } from "./covers.ts";
+import { roomShades, upDownBadges } from "./covers.ts";
 import { hasLights, roomLights } from "./lights.ts";
-import { posterRow, roomPopup, roomPoster } from "./room.ts";
+import { roomPopup, roomPoster } from "./room.ts";
+import { roomBand, type RoomBand } from "./compile.ts";
 import { ACTIVITY_HASH, activityPopup, insecure, trackedPeople, watchedOf } from "./security.ts";
 import { st } from "./strings.ts";
-import { anyLightOn } from "./switch.ts";
+import { anyLightOn, switchBadges } from "./switch.ts";
 
 type Config = CardConfigBase;
 
@@ -33,6 +34,8 @@ export const HEADER_GROUPS = [
   "secure",
   "detector_care",
   "activity",
+  "lights_switch",
+  "covers_up_down",
 ] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
@@ -294,6 +297,16 @@ export const headerSection = (
           visibility: [{ condition: "state", entity, state: "on" }],
           tap_action: { action: "more-info" },
         })),
+    // the house's lights on and off, where the floors show no heading to do it
+    lights_switch: () => {
+      const lights = rooms.filter(hasLights).flatMap(roomLights);
+      return lights.length ? switchBadges(lights, st(hass, "all_on"), st(hass, "all_off")) : [];
+    },
+    // the house's covers up and down, where the floors show no heading to do it
+    covers_up_down: () => {
+      const shades = rooms.flatMap((room) => roomShades(hass, room));
+      return shades.length ? upDownBadges(hass, shades) : [];
+    },
     // the last day's activity: its pop-up (written below)
     activity: () =>
       activity
@@ -323,21 +336,22 @@ export const headerSection = (
   };
 };
 
-// a floor's rooms (null: the rooms without a floor): its heading, the posters, the pop-ups
-export const roomsSection = (index: HomeIndex, floor: FloorInfo | null, rooms: Room[]): Config => {
-  const { hass } = index;
-  if (!rooms.length) return { type: "grid", cards: [], disabled: true };
-  return {
-    type: "grid",
-    cards: [
-      {
-        type: "custom:heading-card-pro",
-        title: floor?.name ?? st(hass, "other_rooms"),
-        ...(floor?.icon && { icon: floor.icon }),
-        grid_options: { columns: "full" },
-      },
-      posterRow(rooms.map((room) => roomPoster(hass, room))),
-      ...rooms.map((room) => roomPopup(hass, room)),
-    ],
-  };
-};
+// a floor's rooms (null: the rooms without a floor; all of them where the view does not split them
+// by floor): its heading, the posters, the pop-ups
+export const roomsSection = (
+  index: HomeIndex,
+  floor: FloorInfo | null,
+  rooms: Room[],
+  band: RoomBand,
+): Config =>
+  roomBand(
+    band,
+    {
+      type: "custom:heading-card-pro",
+      title: floor?.name ?? st(index.hass, "other_rooms"),
+      ...(floor?.icon && { icon: floor.icon }),
+      grid_options: { columns: "full" },
+    },
+    rooms.map((room) => roomPoster(index.hass, room)),
+    rooms.map((room) => roomPopup(index.hass, room)),
+  );
