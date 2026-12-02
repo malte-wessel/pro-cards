@@ -419,6 +419,22 @@ export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
 export const isHidden = (index: HomeIndex, area: AreaInfo) =>
   !!roomOptionsOf(index.options, area.id).hidden;
 
+// the covers outside the rooms, in the order of the areas (not the hidden ones): awnings, and what
+// opens to let someone in (a gate, a garage door, a door), which nothing moves with others
+const GATE_CLASSES = new Set(["gate", "garage", "door"]);
+export const outsideCovers = (index: HomeIndex) => {
+  const { hass } = index;
+  const ids = index.areas
+    .filter((area) => !isHidden(index, area))
+    .flatMap((area) => (index.inArea.get(area.id) ?? []).filter((id) => domainOf(id) === "cover"));
+  const dc = (id: string) => String(hass.states[id]?.attributes?.device_class ?? "");
+  const own = filterGroupsWithListedMembers(ids, hass.states);
+  return {
+    awnings: own.filter((id) => dc(id) === "awning"),
+    gates: own.filter((id) => GATE_CLASSES.has(dc(id))),
+  };
+};
+
 // whether an area makes a room on the dashboard: something to switch, to heat or to watch
 export const isRoom = (room: Room) =>
   !!(

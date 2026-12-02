@@ -2,7 +2,8 @@
 // heating) and a floor's rooms (the floor's heading, its room posters, their pop-ups).
 import type { CardConfigBase } from "../shared/ha.ts";
 import type { FloorInfo, HomeIndex } from "../shared/strategy/index.ts";
-import type { Room } from "../shared/strategy/room.ts";
+import { outsideCovers, type Room } from "../shared/strategy/room.ts";
+import { roomShades } from "./covers.ts";
 import { hasLights, roomLights } from "./lights.ts";
 import { roomPopup, roomPoster } from "./room.ts";
 import { st } from "./strings.ts";
@@ -21,12 +22,20 @@ export const HEADER_GROUPS = [
   "lights_on",
   "rooms_lit",
   "rooms_heating",
+  "covers_open",
+  "covers_moving",
+  "awnings",
 ] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
 export type HeaderBadge = HeaderGroup | Config;
 export const DEFAULT_HEADER: readonly HeaderBadge[] = ["people", "rooms", "windows", "heating"];
 export const DEFAULT_LIGHTS_HEADER: readonly HeaderBadge[] = ["lights_on", "rooms_lit"];
+export const DEFAULT_COVERS_HEADER: readonly HeaderBadge[] = [
+  "covers_open",
+  "covers_moving",
+  "awnings",
+];
 export const DEFAULT_CLIMATE_HEADER: readonly HeaderBadge[] = [
   "heating",
   "rooms_heating",
@@ -169,6 +178,54 @@ export const headerSection = (
           ],
           tap_action: { action: "navigate", navigation_path: `#${room.area.id}` },
         })),
+    // how many of the rooms' covers are open, while any is
+    covers_open: () => {
+      const shades = rooms.flatMap((room) => roomShades(hass, room));
+      return shades.length
+        ? [
+            {
+              name: st(hass, "covers_open"),
+              show_name: true,
+              icon: "mdi:window-shutter-open",
+              color: "purple",
+              value: { count: shades, state: "open" },
+              visibility: anyOf(
+                shades.map((entity) => ({ condition: "state", entity, state: "open" })),
+              ),
+            },
+          ]
+        : [];
+    },
+    // while any cover moves
+    covers_moving: () => {
+      const shades = rooms.flatMap((room) => roomShades(hass, room));
+      return shades.length
+        ? [
+            {
+              value: st(hass, "moving"),
+              icon: "mdi:swap-vertical",
+              color: "purple",
+              visibility: anyOf(
+                shades.map((entity) => ({
+                  condition: "state",
+                  entity,
+                  state: ["opening", "closing"],
+                })),
+              ),
+            },
+          ]
+        : [];
+    },
+    // each awning while it is out
+    awnings: () =>
+      outsideCovers(index).awnings.map((entity) => ({
+        entity,
+        show_name: true,
+        icon: "mdi:awning-outline",
+        color: "purple",
+        visibility: [{ condition: "state", entity, state_not: ["closed", "unavailable"] }],
+        tap_action: { action: "more-info" },
+      })),
   };
   const badges = spec.flatMap((b) => (typeof b === "string" ? groups[b]() : [b]));
   return {

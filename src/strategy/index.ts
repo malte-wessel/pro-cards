@@ -15,9 +15,11 @@ import {
 import { strategyOptions, writtenOptions } from "../shared/strategy/options.ts";
 import { roomsOf, type Room } from "../shared/strategy/room.ts";
 import { climateSection } from "./climate.ts";
+import { coversSection, outsideSection } from "./covers.ts";
 import { lightsSection } from "./lights.ts";
 import {
   DEFAULT_CLIMATE_HEADER,
+  DEFAULT_COVERS_HEADER,
   DEFAULT_HEADER,
   DEFAULT_LIGHTS_HEADER,
   HEADER_GROUPS,
@@ -36,6 +38,7 @@ const HEADER = "pro-cards-header";
 const ROOMS = "pro-cards-rooms";
 const LIGHTS = "pro-cards-lights";
 const CLIMATE = "pro-cards-climate";
+const COVERS = "pro-cards-covers";
 const DASHBOARD = "pro-cards";
 
 const houseOf = (config: Config, type: string, hass: StrategyHass) => {
@@ -156,6 +159,23 @@ class ClimateStrategy extends HTMLElement {
   }
 }
 
+// a floor's covers, or (`outside: true`) the awnings, gates and garage doors
+class CoversStrategy extends HTMLElement {
+  static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
+    const { outside, ...rest } = config;
+    const index = buildIndex(hass, strategyOptions(rest, `custom:${COVERS}`));
+    if (outside === true) return outsideSection(index);
+    const on = roomsOn(index, config.floor);
+    return coversSection(index, on.floor, on.rooms);
+  }
+  static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
+    return countChanged(oldHass, newHass);
+  }
+  static getStubConfig(hass: StrategyHass) {
+    return { ...RoomsStrategy.getStubConfig(hass), type: `custom:${COVERS}` };
+  }
+}
+
 // the views the dashboard strategy writes, by name: their sections and header badges by default
 const VIEWS = {
   home: {
@@ -181,6 +201,14 @@ const VIEWS = {
     parts: ["header", "rooms"],
     sections: ["header", "rooms"],
     badges: DEFAULT_CLIMATE_HEADER,
+  },
+  covers: {
+    path: "covers",
+    icon: "mdi:window-shutter",
+    title: "covers",
+    parts: ["header", "rooms", "outside"],
+    sections: ["header", "rooms", "outside"],
+    badges: DEFAULT_COVERS_HEADER,
   },
 } as const;
 type ViewName = keyof typeof VIEWS;
@@ -220,7 +248,13 @@ class DashboardStrategy extends HTMLElement {
       const badges = headerBadges(header.badges, `${where}.header.badges`) ?? def.badges;
       const parts: Record<string, () => Config[]> = {
         header: () => [section({ type: `custom:${HEADER}`, ...options, badges })],
-        rooms: () => perFloor(name === "lights" ? LIGHTS : name === "climate" ? CLIMATE : ROOMS),
+        rooms: () =>
+          perFloor(
+            ({ lights: LIGHTS, climate: CLIMATE, covers: COVERS } as Record<string, string>)[
+              name
+            ] ?? ROOMS,
+          ),
+        outside: () => [section({ type: `custom:${COVERS}`, outside: true, ...options })],
       };
       return {
         title: st(hass, def.title),
@@ -310,4 +344,11 @@ registerStrategy(
   ClimateStrategy,
   "Pro Cards climate",
   "A floor's rooms with heating: a climate poster and a pop-up for each room.",
+);
+registerStrategy(
+  "section",
+  COVERS,
+  CoversStrategy,
+  "Pro Cards covers",
+  "A floor's rooms with covers: a poster drawing each room's cover and a pop-up for each room.",
 );

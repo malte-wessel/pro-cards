@@ -29,6 +29,13 @@ const en = {
   manual: "Manual",
   heating_off: "Off",
   resume: "Back to schedule",
+  covers: "Covers",
+  outside: "Outside",
+  covers_open: "Open",
+  moving: "Moving",
+  of_open: "of {n} open",
+  all_up: "All up",
+  all_down: "All down",
 };
 
 type Key = keyof typeof en;
@@ -59,6 +66,13 @@ const de: Record<Key, string> = {
   manual: "Manuell",
   heating_off: "Aus",
   resume: "Zurück zum Zeitplan",
+  covers: "Rollläden",
+  outside: "Draußen",
+  covers_open: "Offen",
+  moving: "Fährt",
+  of_open: "von {n} offen",
+  all_up: "Alle auf",
+  all_down: "Alle zu",
 };
 
 const TABLES: Record<string, Record<Key, string>> = { en, de };
