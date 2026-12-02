@@ -987,6 +987,7 @@ const es: Translation = {
   "editor.cards.snap.free": "Libre",
   "editor.cards.height.equal": "Igual",
   "editor.cards.height.auto": "Cada una la suya",
+  "editor.cards.height.rows": "Al menos sus filas",
   "editor.cards.indicator.dots": "Puntos",
   "editor.cards.indicator.none": "Ninguno",
   "editor.cards.help.columns":

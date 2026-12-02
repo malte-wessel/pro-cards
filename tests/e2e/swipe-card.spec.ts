@@ -165,6 +165,21 @@ test.describe("swipe-card-pro", () => {
     expect(c.h).toBeLessThan(d.h);
   });
 
+  test("height: rows keeps each card at least the rows its grid options ask for", async ({
+    page,
+  }) => {
+    // four rows of 56 px and three gaps of 8: 248 px, more than a light's card needs
+    const cards = [ec("light.kitchen", { grid_options: { rows: 4 } }), ec("light.office")];
+    await mount(page, { type: SW, per_page: 2, cards }, { width: 400 });
+    const [a] = (await strip(page)).items;
+    expect(a.h).toBeLessThan(248);
+    await mount(page, { type: SW, per_page: 2, height: "rows", cards }, { width: 400 });
+    const [b, c] = (await strip(page)).items;
+    expect(b.h).toBeGreaterThanOrEqual(248);
+    // (and the others as tall, as with equal)
+    expect(c.h).toBe(b.h);
+  });
+
   test("given less height than its cards want, its cards fit into it, none cut off", async ({
     page,
   }) => {

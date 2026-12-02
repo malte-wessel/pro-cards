@@ -983,6 +983,7 @@ const ru: Translation = {
   "editor.cards.snap.free": "Свободно",
   "editor.cards.height.equal": "Одинаковая",
   "editor.cards.height.auto": "У каждой своя",
+  "editor.cards.height.rows": "Не меньше своих строк",
   "editor.cards.indicator.dots": "Точки",
   "editor.cards.indicator.none": "Нет",
   "editor.cards.help.columns":

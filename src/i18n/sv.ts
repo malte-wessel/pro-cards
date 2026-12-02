@@ -981,6 +981,7 @@ const sv: Translation = {
   "editor.cards.snap.free": "Fri",
   "editor.cards.height.equal": "Lika",
   "editor.cards.height.auto": "Var och en sin egen",
+  "editor.cards.height.rows": "Minst sina rader",
   "editor.cards.indicator.dots": "Prickar",
   "editor.cards.indicator.none": "Ingen",
   "editor.cards.help.columns":

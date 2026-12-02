@@ -982,6 +982,7 @@ const cs: Translation = {
   "editor.cards.snap.free": "Volně",
   "editor.cards.height.equal": "Stejná",
   "editor.cards.height.auto": "Každá vlastní",
+  "editor.cards.height.rows": "Alespoň své řádky",
   "editor.cards.indicator.dots": "Tečky",
   "editor.cards.indicator.none": "Žádný",
   "editor.cards.help.columns":

@@ -65,7 +65,7 @@ cards:
 
 ## Rooms of equal height
 
-With `height: equal`, the default, every card is as tall as the tallest; `height: auto` lets each keep its own. Here each slide is a [layout card](/cards/layout-card) with a heading over a tile group, and `rows: [auto, 1fr]` gives the extra height to the tiles, so the headings line up.
+With `height: equal`, the default, every card is as tall as the tallest; `height: auto` lets each keep its own. `height: rows` is `equal` with a floor: each card at least as tall as the rows its grid options ask for, as it would be in a section, so a poster with little on it (a camera's picture) keeps a poster's height. Here each slide is a [layout card](/cards/layout-card) with a heading over a tile group, and `rows: [auto, 1fr]` gives the extra height to the tiles, so the headings line up.
 
 ::: live width=400
 
@@ -165,17 +165,17 @@ Home Assistant's card editor has the swipe card's options and its breakpoints, t
 
 Every option but `breakpoints` and `cards` may change in a breakpoint.
 
-| Option        | Default | Description                                                                                            |
-| ------------- | ------- | ------------------------------------------------------------------------------------------------------ |
-| `per_page`    | `1.15`  | How many cards fit across the strip, 1 to 12; a fraction lets the next card peek in.                   |
-| `snap`        | `start` | Where a card stops: `start`, `center` or `free`.                                                       |
-| `height`      | `equal` | `equal` (every card as tall as the tallest) or `auto` (each its own height).                           |
-| `indicator`   | `dots`  | `dots` below the strip, or `none`.                                                                     |
-| `unfold`      | –       | A grid of this many columns (1 to 12) instead of the strip; `false` goes back to the strip.            |
-| `gap`         | theme   | The space between the cards.                                                                           |
-| `padding`     | `0`     | Around the cards: 1, 2 or 4 values, or `{ top, right, bottom, left }`. Left and right inset the strip. |
-| `breakpoints` | –       | `{ 2: { …options }, 3: { … } }`: what changes once the section spans that many view columns (2 to 12). |
-| `cards`       | `[]`    | The cards.                                                                                             |
+| Option        | Default | Description                                                                                                                                        |
+| ------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `per_page`    | `1.15`  | How many cards fit across the strip, 1 to 12; a fraction lets the next card peek in.                                                               |
+| `snap`        | `start` | Where a card stops: `start`, `center` or `free`.                                                                                                   |
+| `height`      | `equal` | `equal` (every card as tall as the tallest), `auto` (each its own height) or `rows` (as `equal`, each at least the rows its grid options ask for). |
+| `indicator`   | `dots`  | `dots` below the strip, or `none`.                                                                                                                 |
+| `unfold`      | –       | A grid of this many columns (1 to 12) instead of the strip; `false` goes back to the strip.                                                        |
+| `gap`         | theme   | The space between the cards.                                                                                                                       |
+| `padding`     | `0`     | Around the cards: 1, 2 or 4 values, or `{ top, right, bottom, left }`. Left and right inset the strip.                                             |
+| `breakpoints` | –       | `{ 2: { …options }, 3: { … } }`: what changes once the section spans that many view columns (2 to 12).                                             |
+| `cards`       | `[]`    | The cards.                                                                                                                                         |
 
 ### Grid and Home Assistant options
 

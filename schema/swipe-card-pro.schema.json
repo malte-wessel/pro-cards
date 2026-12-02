@@ -99,9 +99,9 @@
           "description": "Where a card stops: at the start, centred, or free scrolling"
         },
         "height": {
-          "enum": ["equal", "auto"],
+          "enum": ["equal", "auto", "rows"],
           "default": "equal",
-          "description": "equal: every card as tall as the tallest; auto: each its own height"
+          "description": "equal: every card as tall as the tallest; auto: each its own height; rows: as tall as the tallest, each at least the rows its grid options ask for, as in a section"
         },
         "indicator": {
           "enum": ["dots", "none"],

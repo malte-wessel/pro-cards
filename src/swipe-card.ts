@@ -22,7 +22,7 @@
 import { defineElement, registerCard, syncKeepHeight } from "./shared/card.ts";
 import { applyStyle, CardsBase, placeNodes, type Style } from "./shared/cards/base.ts";
 import { resolveAt } from "./shared/cards/breakpoints.ts";
-import { themeGap } from "./shared/cards/units.ts";
+import { rowsHeight, themeGap } from "./shared/cards/units.ts";
 import { depsChanged } from "./shared/deps.ts";
 import { langOf } from "./shared/format.ts";
 import type { CardConfigBase } from "./shared/ha.ts";
@@ -124,7 +124,7 @@ export class SwipeCard extends CardsBase {
       .join(" ");
     const [top, right, bottom, left] = o.padding ?? ["0px", "0px", "0px", "0px"];
     const style: Style = {
-      "align-items": o.height === "equal" ? "stretch" : "start",
+      "align-items": o.height === "auto" ? "start" : "stretch",
       padding: `${top} ${right} ${bottom} ${left}`,
     };
     if (unfold) {
@@ -147,7 +147,14 @@ export class SwipeCard extends CardsBase {
       body,
       this._kids.map((k) => k.item),
     );
-    this._kids.forEach((k, i) => k.item.classList.toggle("off", !shown[i]));
+    this._kids.forEach((k, i) => {
+      k.item.classList.toggle("off", !shown[i]);
+      // height: rows: at least the rows the card's grid options ask for, as in a section (a
+      // camera's poster, little else on it, as tall as a room's); never less than its content
+      const rows = o.height === "rows" ? k.hui.getGridOptions?.()?.rows : undefined;
+      k.item.style.minHeight =
+        typeof rows === "number" && rows > 0 ? rowsHeight(rows, themeGap("row")) : "";
+    });
 
     const sizes = this._kids.filter((_, i) => shown[i]).map((k) => (k.size > 0 ? k.size : 1));
     this._size = sizes.length ? sizeOf(sizes, o.unfold ?? sizes.length) : 1;
