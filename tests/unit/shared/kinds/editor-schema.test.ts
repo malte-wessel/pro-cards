@@ -419,7 +419,8 @@ describe("the editor's controls", () => {
       "control_variant",
       "control_confirm",
     ]);
-    expect(ctl(LIGHT, { control_type: "hold" })).toEqual(["control_position"]);
+    // (a hold shows on as the switch does: filled or tinted)
+    expect(ctl(LIGHT, { control_type: "hold" })).toEqual(["control_position", "control_variant"]);
     expect(ctl(SWITCH, { control_type: "auto" })).toEqual([
       "control_position",
       "control_variant",
@@ -458,8 +459,8 @@ describe("the editor's controls", () => {
       "control_variant",
       "control_confirm",
     ]);
-    // a switch held to confirm is a hold, which has nothing to fill or tint either
-    expect(ctl(SWITCH, { control_type: "auto", control_confirm: true })).not.toContain(
+    // a switch held to confirm is a hold, which shows on as the switch does
+    expect(ctl(SWITCH, { control_type: "auto", control_confirm: true })).toContain(
       "control_variant",
     );
     // a stepper and a select have nothing on or chosen to fill or tint

@@ -613,6 +613,11 @@ describe("the editor form: the controls", () => {
       control: { variant: "tinted" },
     });
     expect(formOf({ ...LIGHT, control: { variant: "tinted" } }).control_variant).toBe("tinted");
+    // a switch held to confirm is a hold, which shows on as the switch does
+    expect(edit(LIGHT, { control_confirm: true, control_variant: "tinted" })).toEqual({
+      ...LIGHT,
+      control: { confirm: true, variant: "tinted" },
+    });
     expect(formOf({ ...LIGHT, control: { variant: "fill" } }).control_variant).toBe(DEFAULT);
     expect(edit(LIGHT, { control_type: "slider", control_variant: "tinted" })).toEqual({
       ...LIGHT,

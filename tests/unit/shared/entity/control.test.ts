@@ -74,7 +74,7 @@ describe("control config", () => {
     expect(sq({ control: "hold" }, "item-row")).toEqual(["hold@lead"]);
     // a small row's slider is a bar too (a table's, 28 px)
     expect(sq({ control: "slider" }, "cell")).toEqual(["slider@block bar"]);
-    // tinted: the switch, a button, buttons and segments; nothing else has an on to tint
+    // tinted: the switch, a button, buttons, segments and a hold; nothing else has an on to tint
     expect(sq({ control_variant: "tinted" })).toEqual([
       "toggle@end square tinted",
       "slider@block bar",
@@ -83,6 +83,11 @@ describe("control config", () => {
       "segments@end square tinted",
     ]);
     expect(sq({ control: "stepper", control_variant: "tinted" })).toEqual(["stepper@end square"]);
+    // a hold, written or a switch held to confirm, as the switch beside it
+    expect(sq({ control: "hold", control_variant: "tinted" })).toEqual(["hold@end square tinted"]);
+    expect(sq({ control: "toggle", control_confirm: true, control_variant: "tinted" })).toEqual([
+      "hold@end square tinted",
+    ]);
     expect(() => ent({ control_variant: "oval" })).toThrow(/control_variant must be one of/);
   });
   it("draws a current card's badge switch as a button, a header entity's as a switch", () => {

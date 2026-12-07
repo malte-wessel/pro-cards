@@ -449,8 +449,8 @@ describe("card config schemas", () => {
         ],
       }),
     ).toBeNull();
-    // what is on or chosen, filled or tinted: a switch, a button, buttons and segments, and the
-    // kind's own controls without a type
+    // what is on or chosen, filled or tinted: a switch, a button, buttons, segments and a hold, and
+    // the kind's own controls without a type
     const L = "light.kitchen";
     expect(
       validate({ type: "custom:tile-card-pro", entity: L, control: { variant: "tinted" } }),
@@ -462,7 +462,14 @@ describe("card config schemas", () => {
         control: { type: "segments", variant: "fill" },
       }),
     ).toBeNull();
-    for (const type of ["slider", "stepper", "select", "hold"])
+    expect(
+      validate({
+        type: "custom:tile-card-pro",
+        entity: L,
+        control: { type: "hold", variant: "tinted" },
+      }),
+    ).toBeNull();
+    for (const type of ["slider", "stepper", "select"])
       expect(
         validate({ type: "custom:tile-card-pro", entity: L, control: { type, variant: "tinted" } }),
       ).not.toBeNull();

@@ -269,7 +269,7 @@ const controlOf = (c: unknown, type: string, entity: string | null): Partial<Raw
   // (what shows something on or chosen; without a type, the kind's own controls that do)
   if (c.variant !== undefined && c.type !== undefined && !VARIANT_KINDS.has(c.type as ControlKind))
     throw new Error(
-      `${type}: control: { variant } is for a toggle, a button, buttons or segments, not a ${String(c.type)}`,
+      `${type}: control: { variant } is for a toggle, a button, buttons, segments or a hold, not a ${String(c.type)}`,
     );
   return out as Partial<RawKindCardConfig>;
 };

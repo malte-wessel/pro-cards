@@ -188,7 +188,7 @@ describe("poster-card config", () => {
       `${T}: control: { variant } must be one of fill | tinted`,
     );
     expect(() => norm({ entity: E, control: { type: "stepper", variant: "tinted" } })).toThrow(
-      `${T}: control: { variant } is for a toggle, a button, buttons or segments, not a stepper`,
+      `${T}: control: { variant } is for a toggle, a button, buttons, segments or a hold, not a stepper`,
     );
   });
 
@@ -1217,6 +1217,16 @@ describe("poster-card drawing", () => {
     });
     expect(q(tinted, ".toggle").classList.contains("tinted")).toBe(true);
     expect(q(tinted, ".ctl-slider").classList.contains("tinted")).toBe(false);
+    // a switch held to confirm: on and tinted as the switch
+    const hold = q(
+      draw({
+        type: "custom:poster-card-pro",
+        entity: "light.kitchen",
+        control: { type: "hold", variant: "tinted" },
+      }),
+      ".ctl-hold",
+    );
+    expect([...hold.classList]).toEqual(expect.arrayContaining(["square", "on", "tinted"]));
   });
 
   it("has the lead and the corner on top and the body below, no label pill", () => {

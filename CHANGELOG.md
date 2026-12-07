@@ -2,6 +2,10 @@
 
 ## 3.4.0
 
+### What's new
+
+- **A hold takes `variant: tinted`**: `control: { type: hold, variant: tinted }`, or a switch with `confirm: true`, shows on in its colour at 20 %, as a tinted switch does, so switches with and without a hold look alike.
+
 ### Fixes
 
 - Power and energy flow: with many sources, labels slipped under their nodes, onto each other or across the lanes into the home. A source's label now keeps its own place above its line (only the last source's may go below it, as before), and the home moves right or the name is cut (never the value) until no lane crosses it.

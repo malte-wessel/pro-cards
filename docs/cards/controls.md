@@ -574,7 +574,7 @@ grid_options: { columns: 6 }
 
 Controls are rounded squares of one height, as Home Assistant's tile features; the switch is a button with the power icon, and a slider is a bar filled to the value.
 
-At rest a control is grey; a slider's bar is its colour at 20 % behind the fill. What is on or chosen is filled in its colour with a white icon: a switch that is on, your own buttons while their entity is on, a player's play button, the chosen segment. `variant: tinted` draws it in its colour at 20 % with the icon in its colour instead. A button (Run), which has no on, rests filled or tinted. Without `type` the variant changes the kind's own controls: `control: { variant: tinted }` on a light tints its switch.
+At rest a control is grey; a slider's bar is its colour at 20 % behind the fill. What is on or chosen is filled in its colour with a white icon: a switch that is on, your own buttons while their entity is on, a player's play button, the chosen segment. `variant: tinted` draws it in its colour at 20 % with the icon in its colour instead. A button (Run), which has no on, rests filled or tinted. A hold that switches its entity (`type: hold`, or a switch with `confirm: true`) shows on as the switch does and takes the variant too, so switches with and without a hold look alike. Without `type` the variant changes the kind's own controls: `control: { variant: tinted }` on a light tints its switch.
 
 ::: live
 
@@ -656,7 +656,7 @@ Every control works without a pointer. Tab reaches the card first, then its cont
 | `attribute` | the shown one, else the type's | What it sets, by Home Assistant's name ([below](#what-each-entity-sets)).                                                                           |
 | `options`   | the entity's                   | Segments and select: the options, each `{ value, label, icon }`. Buttons: the domain's own by name (`[stop, locate]`), or your own buttons (below). |
 | `confirm`   | `false`                        | Turns a switch, a Run button or buttons into holds.                                                                                                 |
-| `variant`   | `fill`                         | `fill` or `tinted`: how a switch, a button, buttons and segments show what is on or chosen.                                                         |
+| `variant`   | `fill`                         | `fill` or `tinted`: how a switch, a button, buttons, segments and a hold show what is on or chosen.                                                 |
 
 ### What each entity sets
 

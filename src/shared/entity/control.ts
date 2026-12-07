@@ -324,12 +324,14 @@ export const SQUARE_KINDS: ReadonlySet<ControlKind> = new Set([
   "select",
   "hold",
 ]);
-// the controls that show something on or chosen, filled or tinted (`variant`)
+// the controls that show something on or chosen, filled or tinted (`variant`; a hold shows on
+// where it switches its entity)
 export const VARIANT_KINDS: ReadonlySet<ControlKind> = new Set([
   "toggle",
   "button",
   "buttons",
   "segments",
+  "hold",
 ]);
 // kinds a row / column / table item can hold at all (checked at config time, see normalizeGroup)
 export const ITEM_CONTROLS: Record<string, ReadonlySet<ControlName>> = {

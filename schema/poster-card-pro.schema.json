@@ -295,7 +295,7 @@
         "variant": {
           "type": "string",
           "enum": ["fill", "tinted"],
-          "description": "How a switch, a button, buttons and segments show what is on or chosen: fill (default: filled in its colour, the icon white) or tinted (its colour at 20 %, the icon in its colour). A button, with no on state, rests that way. Without type it changes the kind's own controls"
+          "description": "How a switch, a button, buttons, segments and a hold show what is on or chosen: fill (default: filled in its colour, the icon white) or tinted (its colour at 20 %, the icon in its colour). A button, with no on state, rests that way. Without type it changes the kind's own controls"
         }
       },
       "additionalProperties": false,
@@ -303,7 +303,7 @@
         "required": ["type", "variant"],
         "properties": {
           "type": {
-            "enum": ["slider", "stepper", "select", "hold", "date"]
+            "enum": ["slider", "stepper", "select", "date"]
           }
         }
       },

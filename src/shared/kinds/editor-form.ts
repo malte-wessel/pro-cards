@@ -869,9 +869,9 @@ export const drawnControls = (
         : [type];
 
 // whether what it draws shows something on or chosen, filled or tinted (a switch held to confirm
-// is a hold, which shows neither)
-export const variable = (drawn: readonly string[], confirm: boolean) =>
-  drawn.some((c) => VARIANT_KINDS.has(c as ControlKind) && !(confirm && c === "toggle"));
+// too: it is a hold, which shows on as the switch does)
+export const variable = (drawn: readonly string[]) =>
+  drawn.some((c) => VARIANT_KINDS.has(c as ControlKind));
 
 // only the options what it draws takes (a slider's step goes when it becomes a toggle)
 const controlFromForm = (
@@ -901,8 +901,7 @@ const controlFromForm = (
   )
     o.attribute = data.control_attribute;
   if (draws("toggle", "button", "buttons") && data.control_confirm === true) o.confirm = true;
-  if (variable(drawn, o.confirm === true) && chosen(data.control_variant))
-    o.variant = data.control_variant;
+  if (variable(drawn) && chosen(data.control_variant)) o.variant = data.control_variant;
   // your own buttons, else the domain's by name where they are not its default
   const own = draws("buttons") ? buttonsFromForm(data.control_buttons, written) : [];
   const ids = Array.isArray(data.control_button_ids)
