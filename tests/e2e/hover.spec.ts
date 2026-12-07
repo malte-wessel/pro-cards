@@ -148,12 +148,13 @@ test.describe("hover", () => {
     });
     await page.mouse.down();
     await page.mouse.up();
-    // shown, then gone after at least 225 ms
+    // shown, then gone after at least 225 ms (a timer may fire a fraction of a millisecond early
+    // by the page's clock: 224 is still the whole press)
     const times = () =>
       page.evaluate(() => (window as unknown as { pressTimes: number[] }).pressTimes);
     await expect.poll(async () => (await times()).length).toBe(2);
     const [shown, gone] = await times();
-    expect(gone - shown).toBeGreaterThanOrEqual(225);
+    expect(gone - shown).toBeGreaterThanOrEqual(224);
     expect(await pressed(hit)).toBe(false);
   });
 
