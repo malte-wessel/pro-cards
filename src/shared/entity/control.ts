@@ -888,6 +888,11 @@ export const actionServiceFor = (
   return call("homeassistant", "toggle");
 };
 
+// whether a hold switches its entity on and off (homeassistant.toggle), and so shows whether it is
+// on: a lock is unlocked, an alarm panel armed, a script run, a cover moved, none of them pressed
+export const holdSwitches = (id: string | null | undefined) =>
+  actionServiceFor(id ?? null, undefined)?.domain === "homeassistant";
+
 // the service a control calls for `input`, or null when the domain has none that fits
 export const serviceFor = (
   ent: EntityItem,

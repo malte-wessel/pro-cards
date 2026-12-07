@@ -419,8 +419,11 @@ describe("the editor's controls", () => {
       "control_variant",
       "control_confirm",
     ]);
-    // (a hold shows on as the switch does: filled or tinted)
+    // (a hold shows on as the switch does: filled or tinted; a lock's hold shows nothing on)
     expect(ctl(LIGHT, { control_type: "hold" })).toEqual(["control_position", "control_variant"]);
+    expect(ctl({ entity: "lock.front_door" }, { control_type: "hold" })).toEqual([
+      "control_position",
+    ]);
     expect(ctl(SWITCH, { control_type: "auto" })).toEqual([
       "control_position",
       "control_variant",

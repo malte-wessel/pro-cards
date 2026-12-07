@@ -6,7 +6,7 @@ import { attributeChoices, attributeDefault, targetKeysOf } from "../entity/targ
 import { dataFromForm, dataToForm, type DataField } from "../schedule/data.ts";
 import { BUTTONS, buttonIdsOf, defaultButtonIds, type ButtonId } from "../entity/control.ts";
 import { setOrDrop } from "../editor.ts";
-import { VARIANT_KINDS, type ControlKind } from "../entity/control.ts";
+import { VARIANT_KINDS, holdSwitches, type ControlKind } from "../entity/control.ts";
 import type { CardConfigBase, HaFormData } from "../ha.ts";
 import { isObj, placeDefaults } from "./config.ts";
 import { canRead, INPUT_KEYS, kindKeysOf, unusedKeys } from "./detect.ts";
@@ -868,10 +868,14 @@ export const drawnControls = (
         ? []
         : [type];
 
-// whether what it draws shows something on or chosen, filled or tinted (a switch held to confirm
-// too: it is a hold, which shows on as the switch does)
-export const variable = (drawn: readonly string[]) =>
-  drawn.some((c) => VARIANT_KINDS.has(c as ControlKind));
+// whether what it draws shows something on or chosen, filled or tinted: a hold only where it
+// switches its entity (a switch held to confirm is a toggle)
+export const variable = (drawn: readonly string[], entity: unknown) =>
+  drawn.some((c) =>
+    c === "hold"
+      ? holdSwitches(typeof entity === "string" ? entity : null)
+      : VARIANT_KINDS.has(c as ControlKind),
+  );
 
 // only the options what it draws takes (a slider's step goes when it becomes a toggle)
 const controlFromForm = (
@@ -901,7 +905,8 @@ const controlFromForm = (
   )
     o.attribute = data.control_attribute;
   if (draws("toggle", "button", "buttons") && data.control_confirm === true) o.confirm = true;
-  if (variable(drawn) && chosen(data.control_variant)) o.variant = data.control_variant;
+  if (variable(drawn, data.entity) && chosen(data.control_variant))
+    o.variant = data.control_variant;
   // your own buttons, else the domain's by name where they are not its default
   const own = draws("buttons") ? buttonsFromForm(data.control_buttons, written) : [];
   const ids = Array.isArray(data.control_button_ids)

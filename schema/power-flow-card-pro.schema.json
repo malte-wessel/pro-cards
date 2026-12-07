@@ -324,7 +324,7 @@
         },
         "color": {
           "$ref": "defs.schema.json#/$defs/color",
-          "description": "The room's icon colour (default: the home's); its lines keep the colours of their energy"
+          "description": "The room's icon colour (default: the home's), a name or a CSS colour, no template; its lines keep the colours of their energy"
         },
         "hide_below": {
           "type": "number",

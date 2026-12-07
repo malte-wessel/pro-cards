@@ -4,17 +4,20 @@
 
 ### What's new
 
-- **A hold takes `variant: tinted`**: `control: { type: hold, variant: tinted }`, or a switch with `confirm: true`, shows on in its colour at 20 %, as a tinted switch does, so switches with and without a hold look alike.
-- **A room's colour on the power and energy flow cards**: `color` on a room (`group:`) colours its icon, which was always the home's colour; its lines keep their energy's colours. The visual editor's colour field for a room, which did nothing, now works.
-- **A source's colour reaches its lines on the power and energy flow cards**: a source with a `color` of its own, or a matching rule's, draws its lines in it (into the home, a battery or the grid) and its share of the home's ring, where only its icon took it. Sources without a colour keep the energy colours.
-- **`summary: false` on the power and energy flow cards** leaves out the line above the tree (the home's value, the state, the self-sufficiency and a rule's label), in YAML and in the visual editor's Look section. A rule's `tint_card` still tints the card.
+- **`variant: tinted` on a hold**, as on the switch beside it.
+- **A room's `color`** on the power and energy flow cards colours its icon; the editor's field for it now works.
+- **`summary: false`** on the power and energy flow cards leaves out the line above the tree.
+
+### Changed: existing cards look different
+
+- Power and energy flow: a source's `color`, or its matching rule's, now colours its lines and its share of the home ring, not only its icon.
 
 ### Fixes
 
-- Power and energy flow: with many sources, labels slipped under their nodes, onto each other or across the lanes into the home. A source's label now keeps its own place above its line (only the last source's may go below it, as before), and the home moves right or the name is cut (never the value) until no lane crosses it.
-- A badge's pill grows with a theme's larger text, which ran over its edge; at Home Assistant's sizes it is as before.
-- A plain badge without an icon shows the colour of its own rule or `color` on its value, where it showed nowhere.
-- A badge's or a button's rule with `status` says to write `value` instead: neither has a status line.
+- Power and energy flow: with many sources, labels no longer slip under their nodes, onto each other or across the lanes into the home.
+- A badge's pill grows with a theme's larger text instead of letting it run over its edge.
+- A plain badge without an icon shows its rule's or `color`'s colour on its value.
+- A badge's or a button's rule with `status` now says to write `value` instead.
 
 ## 3.3.0 – Schedules and pop-ups
 

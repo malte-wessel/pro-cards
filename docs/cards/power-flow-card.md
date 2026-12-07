@@ -21,7 +21,7 @@ sources:
 
 :::
 
-Solar covers the home first, then charges the battery, and the rest is exported; the battery and then the grid cover what is left. The line above the tree names the state (**Exporting**, **On battery**, **Importing** or **Balanced**) and how self-sufficient the home is right now. `summary: false` leaves that line out.
+Solar covers the home first, then charges the battery, and the rest is exported; the battery and then the grid cover what is left. The line above the tree names the state (**Exporting**, **On battery**, **Importing** or **Balanced**) and how self-sufficient the home is right now.
 
 A grid meter that counts every phase on its own can import and export at the same time. `both_ways: true` on an `import` / `export` pair tells the card so: the grid node then shows both values, in and out.
 
@@ -161,7 +161,7 @@ On a grid source, `price` and the card's `expensive_above` add an **Expensive** 
 
 `rules` on the card match the home's power in watts: the first matching rule's `label` becomes a pill on the summary line, its `color` paints the home node and `tint_card: true` tints the card. A source or a consumer takes `rules` of its own on its sensor's value, for its node's colour and icon.
 
-A line is drawn in the colour of the energy it carries: Home Assistant's energy colours by kind (`--energy-solar-color`, `--energy-grid-consumption-color`, … in a theme), and the home's colour from the home to the consumers. A source with a `color` of its own, or a matching rule's, draws its lines in it, into the home, a battery or the grid, and its share of the home ring; a consumer's or a room's colour is its icon's.
+A line takes the colour of the energy it carries: Home Assistant's energy colours (`--energy-solar-color`, … in a theme), and the primary colour from the home to the consumers. A source's own `color`, or a matching rule's, colours its lines and its share of the home ring too (a coloured grid's share then has no low-carbon split). A consumer's or a room's colour stays on its icon.
 
 ::: live
 
@@ -284,7 +284,7 @@ Home Assistant's card editor has the home, the sources and the consumers (each i
 | `consumer_style`       | `nodes`                               | `nodes`, or `list` for rows with a bar (with `direction: right`).                                               |
 | `other`                | `true` with consumers                 | The **Other** node; `false` leaves it out, `{ name, icon, icon_size }` styles it.                               |
 | `direction`            | `right`                               | `right` (sources → home → consumers) or `down`.                                                                 |
-| `summary`              | `true`                                | The line above the tree: the home's power, the state and the self-sufficiency; `false` leaves it out.           |
+| `summary`              | `true`                                | The line above the tree, with a rule's `label`; `false` leaves it out.                                          |
 | `flow_style`           | `dots`                                | `dots`, `lines`, `arrows`, or `none` (no motion).                                                               |
 | `idle_links`           | `dashed`                              | Links that carry nothing: `dashed`, `hidden` or `faint`.                                                        |
 | `idle_below`           | `20`                                  | Watts below which a link is idle and names no state; `0`: anything above nothing flows.                         |
@@ -319,9 +319,9 @@ Home Assistant's card editor has the home, the sources and the consumers (each i
 | `price`                | grid          | The price sensor, for the **Expensive** state.                                                                       |
 | `offline`              | grid          | An entity that is `on` while the grid is down, or `{ entity, state }`.                                               |
 | `generator`            | grid          | A generator's power: takes the grid's place while it is offline.                                                     |
-| `fossil`, `non_fossil` | grid          | The grid's fossil (or low-carbon) percentage: splits the grid's share of the home ring.                              |
+| `fossil`, `non_fossil` | grid          | The grid's fossil (or low-carbon) percentage: splits its home ring share, unless it has a `color`.                   |
 | `name`, `icon`         | all           | The node's name (default Solar, Battery, Grid) and icon.                                                             |
-| `color`                | all           | A fixed colour for the node, over the flow colour and the rules; its lines and its share of the home ring take it.   |
+| `color`                | all           | A fixed colour for the node, its lines and its home ring share, over the rules.                                      |
 | `rules`                | all           | Colour and icon of the node by the sensor's value; the first match wins.                                             |
 | `secondary`            | all           | A line under the name. Template allowed.                                                                             |
 | `decimals`             | all           | Decimals of the node's value, 0 to 3.                                                                                |
@@ -342,7 +342,7 @@ The home and every consumer take `entity`, `name`, `icon`, `color`, `secondary`,
 | `group`      | room                 | The room's name.                                                                           |
 | `entities`   | room                 | The room's devices: entity ids or consumers.                                               |
 | `icon`       | room                 | The room's icon.                                                                           |
-| `color`      | room                 | The room's icon colour (the home's by default); its lines keep their energy's colours.     |
+| `color`      | room                 | The room's icon colour (the home's by default), no template.                               |
 
 ### Grid and Home Assistant options
 

@@ -352,19 +352,31 @@ test.describe("power flow card", () => {
   test("summary: false leaves the line above the tree out; the card still tints", async ({
     page,
   }) => {
-    const size = () =>
-      page.evaluate(() => (window.pc.card(0) as unknown as PowerFlowCard).getCardSize());
+    // the card as drawn, and the size it tells the dashboard (in 56 px rows)
+    const size = async () => ({
+      h: (await card(page).locator("ha-card").boundingBox())!.height,
+      rows: await page.evaluate(() =>
+        (window.pc.card(0) as unknown as PowerFlowCard).getCardSize(),
+      ),
+      diag: parseFloat(await cssVar(card(page).locator(".pdiag"), "--diag-h")),
+    });
     await mount(page, { type: T, sources: SRC, home: HOME });
     await pin(page);
     const withLine = await size();
     await mount(page, { type: T, sources: SRC, home: HOME, summary: false });
-    await pin(page, { [SOLAR]: "0.4", [BATT]: "0", [GRID]: "0", [HOME]: "2600", [OUTAGE]: "on" });
+    await pin(page);
     const c = card(page);
     await expect(c.locator(".pnode")).toHaveCount(4);
     await expect(c.locator(".psummary")).toHaveCount(0);
+    const without = await size();
+    // the line's height is gone, and the size counts it no more: the diagram and its padding
+    // alone (no header), where the line's 40 px went in too
+    expect(withLine.h - without.h).toBeGreaterThan(30);
+    expect(withLine.rows).toBe(Math.ceil((40 + withLine.diag + 36) / 56));
+    expect(without.rows).toBe(Math.ceil((without.diag + 36) / 56));
     // an outage still tints the card, though no line names it
+    await pin(page, { [SOLAR]: "0.4", [BATT]: "0", [GRID]: "0", [HOME]: "2600", [OUTAGE]: "on" });
     await expect(c.locator("ha-card")).toHaveClass(/tinted/);
-    expect(await size()).toBeLessThanOrEqual(withLine);
   });
 
   test("home rules match watts whatever unit the home sensor reports", async ({ page }) => {

@@ -35,6 +35,7 @@ import {
   PENDING_MS,
   rangeOf,
   serviceFor,
+  holdSwitches,
   sliderApplies,
   speedsAsSlider,
   type ControlHost,
@@ -929,11 +930,6 @@ const todayOf = (tz: string): [number, number, number] => {
   return [y, m, d];
 };
 
-// the holds that switch their entity on and off (homeassistant.toggle), and so show whether it is
-// on; a lock is unlocked, an alarm panel armed, a script run, a cover moved: none of them is
-// "pressed", and a hold on what it cannot switch (a thermostat, a sensor) does nothing
-const holdSwitches = (ent: EntityItem, m: EntityModel) =>
-  serviceFor(ent, m.st, { type: "hold" })?.domain === "homeassistant";
 // what holding does: a lock's next state, a run, a cover's travel, else power; on the icon (the
 // button replaces it) the entity's own icon
 const holdIcon = (ctx: RenderCtx, ent: EntityItem, m: EntityModel, p: Placement) => {
@@ -1081,7 +1077,7 @@ const holdButton = (
   el.classList.toggle("pending", host.pending.has(idx));
   // a kind card's hold that switches shows whether its entity is on (or where a pending call
   // takes it), as its switch does; the entity cards' round hold stays as it was
-  if (p.square && p.position !== "lead" && holdSwitches(ent, m)) {
+  if (p.square && p.position !== "lead" && holdSwitches(ent.entity)) {
     const { on } = toggleTarget(ctx, ent, idx, m);
     el.classList.toggle("on", on);
     el.setAttribute("aria-pressed", String(on));

@@ -1365,7 +1365,7 @@ export const editorSchema = (x: SchemaCtx): HaFormSchema[] => {
               },
             ]
           : []),
-        ...(variable(drawn)
+        ...(variable(drawn, data.entity)
           ? [
               pick("control_variant", [
                 opt(DEFAULT, tr("look.fill")),
