@@ -179,6 +179,7 @@ describe("power-flow-card config", () => {
         {
           group: "Laundry",
           icon: "mdi:washing-machine",
+          color: "orange",
           entities: ["sensor.washer", "sensor.dryer"],
         },
         { entity: "sensor.ev", name: "EV", invert: true },
@@ -247,6 +248,7 @@ describe("power-flow-card config", () => {
         d: 32,
         name: "Laundry",
         icon: "mdi:washing-machine",
+        color: "orange",
         items: [
           {
             kind: "item",

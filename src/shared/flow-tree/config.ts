@@ -118,6 +118,7 @@ export interface ConsumerGroup {
   d: number;
   name: string;
   icon: string | null;
+  color: string | null; // its icon's colour (null: the home's)
   items: ConsumerItem[];
   visibility: Visibility; // null: drawn while one of its devices is
 }
@@ -308,6 +309,7 @@ const normalizeConsumers = (
         d: nodeSize(o.icon_size, GEOM.dGroup),
         name: String(group),
         icon: icon ?? null,
+        color: typeof o.color === "string" && o.color ? o.color : null,
         items,
         visibility,
       };

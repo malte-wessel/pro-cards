@@ -339,6 +339,7 @@ The home and every consumer take `entity`, `name`, `icon`, `color`, `secondary`,
 | `group`      | room                 | The room's name.                                                                           |
 | `entities`   | room                 | The room's devices: entity ids or consumers.                                               |
 | `icon`       | room                 | The room's icon.                                                                           |
+| `color`      | room                 | The room's icon colour (the home's by default); its lines keep their energy's colours.     |
 
 ### Grid and Home Assistant options
 

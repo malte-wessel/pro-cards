@@ -307,6 +307,20 @@ test.describe("power flow card", () => {
     const x = (id: string) =>
       r.locator(`.pnode[data-node='${id}']`).evaluate((e) => (e as HTMLElement).style.left);
     expect(await x("c1")).toBe(await x("g0"));
+    // a room's icon in the home's colour, or in its own
+    expect(await cssVar(r.locator(".pnode[data-node='g0']"), "--fe-color")).toContain(
+      "--primary-color",
+    );
+    await mount(page, {
+      type: T,
+      sources: SRC,
+      home: HOME,
+      consumers: [{ group: "Laundry", color: "orange", entities: [CONS[2]] }],
+    });
+    await pin(page);
+    expect(await cssVar(card(page).locator(".pnode[data-node='g0']"), "--fe-color")).toContain(
+      "--orange-color",
+    );
   });
 
   test("home rules match watts whatever unit the home sensor reports", async ({ page }) => {

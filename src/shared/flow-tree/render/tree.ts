@@ -271,10 +271,15 @@ const iconFor = (st: TreeState, nd: LNode, look: Look | null): string => {
   return look?.fallbackIcon || ICONS.consumer;
 };
 
-// the colour of a node: an explicit colour or a rule wins, else the energy colour of its flow
+// the colour of a node: an explicit colour or a rule wins, else the energy colour of its flow (a
+// room, which has no entity, its own colour, else the home's)
 const colorFor = (st: TreeState, nd: LNode, ent: EntityItem | null, look: Look | null): string => {
   if (ent && look && (ent.color || look.rule?.color)) return cssColor(look.color, COLORS.home);
-  if (nd.kind === "home" || nd.kind === "group" || nd.kind === "other") return COLORS.home;
+  if (nd.kind === "group") {
+    const g = st.cfg.consumers.find((c) => c.id === nd.id);
+    return g && g.kind === "group" && g.color ? cssColor(g.color, COLORS.home) : COLORS.home;
+  }
+  if (nd.kind === "home" || nd.kind === "other") return COLORS.home;
   if (nd.kind === "consumer")
     return (st.flows.leafW.get(nd.id) ?? 0) < 0 ? COLORS.solar : COLORS.home;
   const s = sourceOf(st, nd);

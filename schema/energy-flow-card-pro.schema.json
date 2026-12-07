@@ -200,6 +200,10 @@
         "icon_size": {
           "$ref": "#/$defs/iconSize"
         },
+        "color": {
+          "$ref": "defs.schema.json#/$defs/color",
+          "description": "The room's icon colour (default: the home's); its lines keep the colours of their energy"
+        },
         "hide_below": {
           "type": "number",
           "minimum": 0,
