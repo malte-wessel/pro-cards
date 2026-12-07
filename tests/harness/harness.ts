@@ -351,7 +351,8 @@ const settled = async () => {
     if (cards().every(drawn)) break;
     await new Promise((r) => setTimeout(r, 20));
   }
-  await new Promise((r) => setTimeout(r, 120));
+  // two frames, not a fixed wait: what the cards drew is laid out and painted
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
 };
 

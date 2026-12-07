@@ -11,7 +11,7 @@ Pro Cards has three test layers for the cards, and one for the docs site. They s
 
 A fourth, manual layer is a real Home Assistant in Docker (`npm run ha`), see [Real Home Assistant](#real-home-assistant) below.
 
-`npm run test:all` runs the first three in that order; `npm run check` runs Prettier, ESLint, the TypeScript type check, the build, the unit and integration tests, the docs build and the docs site's tests, which is the definition of done before a commit (about 3 minutes: the integration tests about 1.7, the docs build and its tests about 40 s; side by side they would only slow each other down). `npm run check:fast` runs the first three side by side (`scripts/parallel.mjs`), then the build and the unit tests (about 15 s): enough while working, with the integration specs a change touches. The docs examples mount one after another into one page per worker (`sharedTest` in `tests/e2e/util.ts`, as the visual cases), which keeps them at about 25 s. CI runs the same commands on every push and pull request (`.github/workflows/validate.yml`).
+`npm run test:all` runs the first three in that order; `npm run check` runs Prettier, ESLint, the TypeScript type check, the build, the unit and integration tests, the docs build and the docs site's tests, which is the definition of done before a commit (about 2 minutes: the integration tests about 1, the docs build and its tests about 30 s; side by side they would only slow each other down). `npm run check:fast` runs the first three side by side (`scripts/parallel.mjs`), then the build and the unit tests (about 15 s): enough while working, with the integration specs a change touches. The docs examples mount one after another into one page per worker (`sharedTest` in `tests/e2e/util.ts`, as the visual cases), which keeps them at about 25 s. CI runs the same commands on every push and pull request (`.github/workflows/validate.yml`).
 
 ## Unit tests
 
@@ -86,7 +86,7 @@ Determinism: `mount` freezes the browser clock at **21 June 2026, 12:00 Europe/B
 
 What is covered: every layout, all eight visuals, rules updating live, templates, attribute values, prefix and suffix, missing and unavailable entities, toggles calling `homeassistant.toggle`, tap, hold, navigate, none and confirmed `perform-action`, hover tooltips, the `hover` layers (tiles to the card's edges, cells, header entities, icons by the theme's hover opacity, every control, still list rows, the press state, touch screens), editor elements, config errors, sun events for the frozen day, the sun azimuth card's three views with the sides footer (pills, windows, hover preview, the camera slider, night, languages), illuminance modes, every section type of the weather card with the forecast of the demo world.
 
-Run one file or test with the usual Playwright flags, for example `npx playwright test --project=integration tests/e2e/sun-path-card.spec.ts` or `-g "hold"`. Add `--ui` for the inspector.
+Run one file or test with the usual Playwright flags, for example `npx playwright test --project=integration tests/e2e/sun-path-card.spec.ts` or `-g "hold"`. Add `--ui` for the inspector. `npm run test:e2e` uses every core (`--workers=100%`); traces are off locally, so run a failing test again with `--trace=on` to get one (CI records the retry of a failed test).
 
 ## Visual regression tests
 
@@ -102,7 +102,7 @@ VISUAL_THEMES=dark npm run test:visual -- -g pc-           # one theme only, a q
 npm run test:visual:update -- -g pc-battery --update-snapshots=all   # also baselines within the threshold
 ```
 
-Docker Desktop must be running. The first run pulls the image (about 2 GB) and installs `node_modules` into a named volume; it is installed again only when `package-lock.json` changes. The whole suite takes well under a minute.
+Docker Desktop must be running. The first run pulls the image (about 2 GB) and installs `node_modules` into a named volume; it is installed again only when `package-lock.json` changes. The whole suite takes under a minute.
 
 One test draws a case in both themes, and each worker mounts case after case into one page: the harness loads once, `mount` resets the theme, skin, width and the harness's records, and the demo world's sensors hold still in the harness (no drift), so a picture never depends on what ran before it. A case that changes the world (a click, a state) needs a page of its own (`page`, as `ef-calendar`). A local run fails a changed snapshot once; CI retries it once.
 

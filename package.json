@@ -27,7 +27,7 @@
     "test:unit": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test --project=integration",
+    "test:e2e": "playwright test --project=integration --workers=100%",
     "test:visual": "sh scripts/visual.sh",
     "test:visual:update": "sh scripts/visual.sh --update-snapshots",
     "test:docs": "playwright test --config playwright.docs.config.ts",

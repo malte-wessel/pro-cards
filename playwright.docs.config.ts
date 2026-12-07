@@ -18,7 +18,9 @@ export default defineConfig({
   use: {
     // the site's base path
     baseURL: "http://localhost:4175/pro-cards/",
-    trace: "retain-on-failure",
+    // recording every test costs a quarter of a run: CI records the retry of a failed test, a
+    // local failure is run again with --trace=on
+    trace: process.env.CI ? "on-first-retry" : "off",
     timezoneId: "Europe/Berlin",
     locale: "en-GB",
   },

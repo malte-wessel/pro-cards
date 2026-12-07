@@ -33,7 +33,9 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/visual/__snapshots__/{arg}{ext}",
   use: {
     baseURL: "http://localhost:4174",
-    trace: "retain-on-failure",
+    // recording every test costs a quarter of a run: CI records the retry of a failed test, a
+    // local failure is run again with --trace=on
+    trace: process.env.CI ? "on-first-retry" : "off",
     timezoneId: "Europe/Berlin",
     locale: "en-GB",
   },
