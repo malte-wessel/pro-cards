@@ -30,13 +30,14 @@ declares what comes first (its **scaffold**) and what fills each place (the **pr
 Each view declares an ordered list of **slots**. A slot is filled by primitives, and an empty slot
 disappears. The order is the view's order top to bottom, and the phone's order:
 
-| View     | Scaffold                                                                       |
-| -------- | ------------------------------------------------------------------------------ |
-| Home     | header · rooms                                                                 |
-| Lights   | header · rooms                                                                 |
-| Climate  | header · rooms                                                                 |
-| Covers   | header · rooms · outside                                                       |
-| Security | header · alarm · cameras · columns (aside: log; openings · access · detectors) |
+| View     | Scaffold                                                                                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Home     | header · rooms                                                                                                   |
+| Lights   | header · rooms                                                                                                   |
+| Climate  | header · rooms                                                                                                   |
+| Covers   | header · rooms · outside                                                                                         |
+| Security | header · alarm · cameras · columns (aside: log; openings · access · detectors)                                   |
+| Weather  | header · weather (a mosaic: forecast, sun, sun over the house, last 24 hours, rain, pressure, wind, small tiles) |
 
 - A view's `sections` option is how a dashboard changes its scaffold. It already orders the
   generated parts and takes sections of one's own between them, so the slots are those parts.
@@ -53,6 +54,12 @@ What fills a slot:
 | **Aside** | A companion of fixed height that takes the first column of its slot                                                                                | fixed                                                                | the log; later a weather or energy summary                      |
 
 On a phone, posters wrap in twos, whatever a band's overflow.
+
+**Mosaic:** a fourth kind, for a view of cards in different sizes (the weather view). Each card
+has a size in grid cells (columns × rows of 56 px) for a wide screen (four columns, from two view
+columns on) and a phone (two). The compiler places them in their order, as CSS grid places them,
+and widens a card into the empty cells beside it (`packMosaic`), so what a house does not have
+closes up instead of leaving a hole. It is one layout card with each card's span per breakpoint.
 
 **Reservations:** a topic whose visible size follows a state (the detectors that need care, an
 alert list) declares the height it is planned for (1 line). It may grow past that at run time; the

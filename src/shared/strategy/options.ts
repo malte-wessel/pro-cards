@@ -3,6 +3,8 @@
 // Home Assistant); these only say what they cannot: a room to leave out, and which entity plays a
 // part where the rules pick another.
 
+import { WEATHER_ROLES, type WeatherPins } from "./weather.ts";
+
 // one room's options, keyed by its area id
 export interface RoomOptions {
   hidden?: boolean;
@@ -89,6 +91,8 @@ export const ALL_ROOMS = "_";
 
 export interface StrategyOptions {
   rooms: Record<string, RoomOptions>;
+  // the weather view's pins: the weather entity, and a sensor (or none) per part
+  weather: WeatherPins;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -184,13 +188,26 @@ export const strategyOptions = (config: Record<string, unknown>, type: string): 
     for (const [area, raw] of Object.entries(config.rooms))
       rooms[area] = room(raw, `${type}: rooms.${area}`);
   }
-  return { rooms };
+  const weather: WeatherPins = {};
+  if (config.weather !== undefined) {
+    if (!isObject(config.weather))
+      throw new Error(`${type}: weather has entity and the sensors (${WEATHER_ROLES.join(", ")})`);
+    for (const [k, v] of Object.entries(config.weather)) {
+      const at = `${type}: weather.${k}`;
+      if (k === "entity") weather.entity = pin(v, at, ["weather"]);
+      else if ((WEATHER_ROLES as readonly string[]).includes(k))
+        weather[k as (typeof WEATHER_ROLES)[number]] = pin(v, at, ["sensor"]);
+      else throw new Error(`${at} is not an option (entity, ${WEATHER_ROLES.join(", ")})`);
+    }
+  }
+  return { rooms, weather };
 };
 
 // the options as they are passed on to the sections a dashboard strategy writes (only those
 // the user wrote, so a generated section looks like one written by hand)
 export const writtenOptions = (config: Record<string, unknown>) => ({
   ...(config.rooms !== undefined && { rooms: config.rooms }),
+  ...(config.weather !== undefined && { weather: config.weather }),
 });
 
 // a room's options: those of every room (`rooms._`) under its own

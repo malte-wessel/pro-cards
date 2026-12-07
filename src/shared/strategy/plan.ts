@@ -114,3 +114,73 @@ export const planGrid = (
     cols: { "2": plans[0].cols, "3": plans[1].cols },
   };
 };
+
+// ----- a mosaic: cards of different sizes on one grid (the weather view)
+
+// a card's size on the grid: columns and rows (of 56 px)
+export interface Span {
+  w: number;
+  h: number;
+}
+
+// where cards of these sizes land as CSS grid places them (each after the one before, the first
+// place it fits, as `grid-auto-flow: row` does), in `cols` columns: their columns and rows
+const place = (spans: readonly Span[], cols: number) => {
+  const taken: boolean[][] = [];
+  const free = (r: number, c: number, s: Span) => {
+    if (c + s.w > cols) return false;
+    for (let y = r; y < r + s.h; y++)
+      for (let x = c; x < c + s.w; x++) if (taken[y]?.[x]) return false;
+    return true;
+  };
+  let row = 0;
+  let col = 0;
+  return spans.map((raw) => {
+    const s = { w: Math.min(raw.w, cols), h: raw.h };
+    while (!free(row, col, s)) {
+      col++;
+      if (col + s.w > cols) {
+        col = 0;
+        row++;
+      }
+    }
+    for (let y = row; y < row + s.h; y++) {
+      taken[y] ??= [];
+      for (let x = col; x < col + s.w; x++) taken[y][x] = true;
+    }
+    const at = { row, col, ...s };
+    col += s.w;
+    return at;
+  });
+};
+
+// the cards' sizes on `cols` columns, each widened into the empty places to its right where that
+// leaves the others where they are: a card alone at the end of a row takes the row, no hole beside it
+export const packMosaic = (spans: readonly Span[], cols: number): Span[] => {
+  let out = spans.map((s) => ({ w: Math.min(s.w, cols), h: s.h }));
+  const same = (a: ReturnType<typeof place>, b: ReturnType<typeof place>, skip: number) =>
+    a.every((p, i) => i === skip || (p.row === b[i].row && p.col === b[i].col));
+  for (let i = out.length - 1; i >= 0; i--) {
+    for (;;) {
+      const before = place(out, cols);
+      if (before[i].col + before[i].w >= cols) break;
+      const wider = out.map((s, j) => (j === i ? { w: s.w + 1, h: s.h } : s));
+      const after = place(wider, cols);
+      // (the wider card where it was, the others too, and nothing now on top of another)
+      if (after[i].row !== before[i].row || after[i].col !== before[i].col) break;
+      if (!same(before, after, i)) break;
+      const cells = new Set<string>();
+      let overlap = false;
+      for (const p of after)
+        for (let y = p.row; y < p.row + p.h; y++)
+          for (let x = p.col; x < p.col + p.w; x++) {
+            const k = `${y},${x}`;
+            if (cells.has(k)) overlap = true;
+            cells.add(k);
+          }
+      if (overlap) break;
+      out = wider;
+    }
+  }
+  return out;
+};

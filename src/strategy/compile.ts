@@ -4,7 +4,14 @@
 // columns a view has at each breakpoint and where each piece goes; this writes the sections.
 import type { CardConfigBase } from "../shared/ha.ts";
 import { floorHeadings, type RoomLayout } from "../shared/strategy/options.ts";
-import { bandCounts, planGrid, type Counts, type GridPlan } from "../shared/strategy/plan.ts";
+import {
+  bandCounts,
+  packMosaic,
+  planGrid,
+  type Counts,
+  type GridPlan,
+  type Span,
+} from "../shared/strategy/plan.ts";
 import { posterRow } from "./room.ts";
 
 type Config = CardConfigBase;
@@ -118,6 +125,45 @@ export const columnsSection = (topics: Topic[], aside: Aside | null): Config => 
           ...(aside ? aside.cards.map((card) => pin(card, 0, 0)) : []),
           ...popups,
         ],
+      },
+    ],
+  };
+};
+
+// a card of a mosaic and its size on a wide screen (four columns, from two view columns on) and on
+// a phone (two)
+export interface MosaicItem {
+  card: Config;
+  wide: Span;
+  phone: Span;
+}
+
+// a mosaic: cards of different sizes on one grid of 56 px rows, placed in their order, each widened
+// into an empty place beside it (packMosaic), so the grid has no hole at the end of a row
+export const mosaicSection = (items: MosaicItem[]): Config => {
+  if (!items.length) return emptySection();
+  const wide = packMosaic(
+    items.map((i) => i.wide),
+    4,
+  );
+  const phone = packMosaic(
+    items.map((i) => i.phone),
+    2,
+  );
+  return {
+    type: "grid",
+    cards: [
+      {
+        type: "custom:layout-card-pro",
+        columns: 2,
+        breakpoints: { "2": { columns: 4 } },
+        grid_options: { columns: "full" },
+        cards: items.map((it, i) => ({
+          ...it.card,
+          view_layout: {
+            span: { 1: [phone[i].w, phone[i].h], 2: [wide[i].w, wide[i].h] },
+          },
+        })),
       },
     ],
   };

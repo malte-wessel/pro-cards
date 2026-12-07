@@ -44,6 +44,7 @@ import {
   securityColumnsSection,
 } from "./security.ts";
 import { st } from "./strings.ts";
+import { weatherSection } from "./weather.ts";
 
 type Config = Record<string, unknown>;
 
@@ -55,6 +56,7 @@ const LIGHTS = "pro-cards-lights";
 const CLIMATE = "pro-cards-climate";
 const COVERS = "pro-cards-covers";
 const SECURITY = "pro-cards-security";
+const WEATHER = "pro-cards-weather";
 const DASHBOARD = "pro-cards";
 
 const houseOf = (config: Config, type: string, hass: StrategyHass) => {
@@ -263,6 +265,19 @@ class SecurityStrategy extends HTMLElement {
   }
 }
 
+// the weather outside: the weather card, the sun, the station's sensors, as a mosaic
+class WeatherStrategy extends HTMLElement {
+  static async generate(config: Config, hass: StrategyHass): Promise<CardConfigBase> {
+    return weatherSection(buildIndex(hass, strategyOptions(config, `custom:${WEATHER}`)));
+  }
+  static shouldRegenerate(_config: Config, oldHass: StrategyHass, newHass: StrategyHass) {
+    return countChanged(oldHass, newHass);
+  }
+  static getStubConfig() {
+    return { type: `custom:${WEATHER}` };
+  }
+}
+
 // the views the dashboard strategy writes, by name: their sections and header badges by default
 const VIEWS = {
   home: {
@@ -304,6 +319,14 @@ const VIEWS = {
     parts: ["header", "alarm", "cameras", "columns", "openings", "access", "detectors"],
     sections: ["header", "alarm", "cameras", "columns"],
     badges: DEFAULT_SECURITY_HEADER,
+  },
+  weather: {
+    path: "weather",
+    icon: "mdi:weather-partly-cloudy",
+    title: "weather",
+    parts: ["header", "weather"],
+    sections: ["header", "weather"],
+    badges: ["outdoor"],
   },
 } as const;
 type ViewName = keyof typeof VIEWS;
@@ -375,6 +398,7 @@ class DashboardStrategy extends HTMLElement {
             : perFloor(kind, withLayout);
         },
         outside: () => [section({ type: `custom:${COVERS}`, outside: true, ...withLayout })],
+        weather: () => [section({ type: `custom:${WEATHER}`, ...options })],
         ...Object.fromEntries(
           Object.keys(SECURITY_PARTS).map((part) => [
             part,
@@ -484,4 +508,11 @@ registerStrategy(
   SecurityStrategy,
   "Pro Cards security",
   "The house's windows and doors by room, detectors, alarm panels, locks and gates beside the last day's activity; or one of them, or its cameras.",
+);
+registerStrategy(
+  "section",
+  WEATHER,
+  WeatherStrategy,
+  "Pro Cards weather",
+  "The weather outside: the forecast, the sun, and your weather station's sensors.",
 );

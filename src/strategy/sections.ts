@@ -11,6 +11,7 @@ import { roomBand, type RoomBand } from "./compile.ts";
 import { ACTIVITY_HASH, activityPopup, insecure, trackedPeople, watchedOf } from "./security.ts";
 import { st } from "./strings.ts";
 import { anyLightOn, switchBadges } from "./switch.ts";
+import { outdoorBadges } from "./weather.ts";
 
 type Config = CardConfigBase;
 
@@ -36,6 +37,7 @@ export const HEADER_GROUPS = [
   "activity",
   "lights_switch",
   "covers_up_down",
+  "outdoor",
 ] as const;
 export type HeaderGroup = (typeof HEADER_GROUPS)[number];
 // the header's badges as written: a group's name, or a badge of one's own
@@ -307,6 +309,8 @@ export const headerSection = (
       const shades = rooms.flatMap((room) => roomShades(hass, room));
       return shades.length ? upDownBadges(hass, shades) : [];
     },
+    // the outside now: the temperature, the wind, today's rain
+    outdoor: () => outdoorBadges(index),
     // the last day's activity: its pop-up (written below)
     activity: () =>
       activity

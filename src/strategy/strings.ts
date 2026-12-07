@@ -46,6 +46,16 @@ const en = {
   locks: "Locks",
   other_devices: "Other devices",
   detectors_ok: "All {n} detectors OK",
+  weather: "Weather",
+  next_hours: "Next 6 hours",
+  next_days: "Next days",
+  last_24h: "Last 24 hours",
+  wind: "Wind",
+  rain: "Rain",
+  pressure: "Pressure",
+  uv_index: "UV index",
+  humidity: "Humidity",
+  dew_point: "Dew point",
   access: "Ways in",
 };
 
@@ -94,6 +104,16 @@ const de: Record<Key, string> = {
   locks: "Schlösser",
   other_devices: "Weitere Geräte",
   detectors_ok: "Alle {n} Melder in Ordnung",
+  weather: "Wetter",
+  next_hours: "Nächste 6 Stunden",
+  next_days: "Nächste Tage",
+  last_24h: "Letzte 24 Stunden",
+  wind: "Wind",
+  rain: "Regen",
+  pressure: "Luftdruck",
+  uv_index: "UV-Index",
+  humidity: "Luftfeuchte",
+  dew_point: "Taupunkt",
   access: "Zugänge",
 };
 
