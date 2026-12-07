@@ -9,3 +9,5 @@ coverage/
 tests/harness/dist/
 test/ha/world/
 __pycache__/
+# settings and token for npm run ha:deploy (a real Home Assistant)
+.env.ha.local
