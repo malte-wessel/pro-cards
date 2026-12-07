@@ -56,11 +56,11 @@ explain the rest.
 ## Definition of done
 
 ```sh
-npm run check          # prettier check + eslint + typecheck + build + schema/unit tests + integration tests + docs build
+npm run check          # build, then prettier check + eslint + typecheck + schema/unit tests + docs build side by side, then the integration and docs site tests
 npm run test:visual    # only when anything rendered changed (needs Docker)
 ```
 
-While working, `npm run check:fast` (the static checks side by side, the build and the unit tests, about 15 s) and the integration specs a change touches (`npm run test:e2e -- poster-card`) are enough; the full check runs once before a commit.
+While working, `npm run check:fast` (the build, then the static checks and the unit tests side by side, under 10 s) and the integration specs a change touches (`npm run test:e2e -- poster-card`) are enough; the full check runs once before a commit.
 
 Then update `CHANGELOG.md` under the next version and, for behaviour changes, the card's page in `docs/cards/`.
 

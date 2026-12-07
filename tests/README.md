@@ -11,7 +11,7 @@ Pro Cards has three test layers for the cards, and one for the docs site. They s
 
 A fourth, manual layer is a real Home Assistant in Docker (`npm run ha`), see [Real Home Assistant](#real-home-assistant) below.
 
-`npm run test:all` runs the first three in that order; `npm run check` runs Prettier, ESLint, the TypeScript type check, the build, the unit and integration tests, the docs build and the docs site's tests, which is the definition of done before a commit (about 3 minutes: the integration tests about 1.7, the docs build and its tests about 40 s; side by side they would only slow each other down). `npm run check:fast` runs the first three side by side (`scripts/parallel.mjs`), then the build and the unit tests (about 15 s): enough while working, with the integration specs a change touches. The docs examples mount one after another into one page per worker (`sharedTest` in `tests/e2e/util.ts`, as the visual cases), which keeps them at about 25 s. CI runs the same commands on every push and pull request (`.github/workflows/validate.yml`).
+`npm run test:all` runs the first three in that order; `npm run check` builds the bundle, runs Prettier, ESLint, the TypeScript type check, the unit tests and the docs build side by side (`scripts/parallel.mjs`), then the integration tests and the docs site's tests one after the other (side by side they only slow each other down), which is the definition of done before a commit (about 1.5 minutes: the integration tests about 1, the docs site's tests about 20 s). `npm run check:fast` is the build and the first four of those side by side (under 10 s): enough while working, with the integration specs a change touches. Prettier, ESLint and the type check keep a cache in `node_modules/.cache`, so a second run looks only at what changed. The docs examples mount one after another into one page per worker (`sharedTest` in `tests/e2e/util.ts`, as the visual cases). CI runs the same commands on every push and pull request (`.github/workflows/validate.yml`), the integration tests split over two runners (`--shard`).
 
 ## Unit tests
 
@@ -29,7 +29,7 @@ it("matches below exclusively and above inclusively", () => {
 });
 ```
 
-Importing a card also registers its custom element, which is why the tests run under happy-dom rather than plain Node. Anything that needs layout, canvas or `ResizeObserver` belongs in the integration layer instead.
+Importing a card also registers its custom element, which is why the tests run under happy-dom rather than plain Node. They run in Vitest's `vmThreads` pool (`vitest.config.ts`): a file gets a VM context of its own in one of a few threads instead of a process of its own, which halves the run; `tests/unit/setup.ts` hands such a context the few web globals of Node it lacks. Anything that needs layout, canvas or `ResizeObserver` belongs in the integration layer instead.
 
 What is covered:
 
@@ -51,7 +51,7 @@ What is covered:
 
 ## Integration tests
 
-`tests/e2e/*.spec.ts` mount the real cards in Chromium through a small harness page, `tests/harness/`. Playwright builds the harness with Vite and serves the built files on port 4174 by itself (a page loads one bundle, not a hundred modules through the dev server: the integration run takes half as long). It always starts its own server, so a test never runs against an old build; to debug in the browser, `npx vite tests/harness` serves the sources.
+`tests/e2e/*.spec.ts` mount the real cards in Chromium through a small harness page, `tests/harness/`. Playwright builds the harness with Vite and serves the built files on port 4174 by itself (a page loads one bundle, not a hundred modules through the dev server: the integration run takes half as long), through `scripts/serve.mjs`, a plain static server: Vite's preview would gzip the bundle again for every page. It always starts its own server, so a test never runs against an old build; to debug in the browser, `npx vite tests/harness` serves the sources.
 
 The harness exposes `window.pc`:
 
@@ -86,7 +86,7 @@ Determinism: `mount` freezes the browser clock at **21 June 2026, 12:00 Europe/B
 
 What is covered: every layout, all eight visuals, rules updating live, templates, attribute values, prefix and suffix, missing and unavailable entities, toggles calling `homeassistant.toggle`, tap, hold, navigate, none and confirmed `perform-action`, hover tooltips, the `hover` layers (tiles to the card's edges, cells, header entities, icons by the theme's hover opacity, every control, still list rows, the press state, touch screens), editor elements, config errors, sun events for the frozen day, the sun azimuth card's three views with the sides footer (pills, windows, hover preview, the camera slider, night, languages), illuminance modes, every section type of the weather card with the forecast of the demo world.
 
-Run one file or test with the usual Playwright flags, for example `npx playwright test --project=integration tests/e2e/sun-path-card.spec.ts` or `-g "hold"`. Add `--ui` for the inspector.
+Run one file or test with the usual Playwright flags, for example `npx playwright test --project=integration tests/e2e/sun-path-card.spec.ts` or `-g "hold"`. Add `--ui` for the inspector. `npm run test:e2e` runs three workers for every four cores (`--workers=75%`; more only get in each other's way), CI one per core; traces are off locally, so run a failing test again with `--trace=on` to get one (CI records the retry of a failed test).
 
 ## Visual regression tests
 
@@ -102,7 +102,7 @@ VISUAL_THEMES=dark npm run test:visual -- -g pc-           # one theme only, a q
 npm run test:visual:update -- -g pc-battery --update-snapshots=all   # also baselines within the threshold
 ```
 
-Docker Desktop must be running. The first run pulls the image (about 2 GB) and installs `node_modules` into a named volume; it is installed again only when `package-lock.json` changes. The whole suite takes well under a minute.
+Docker Desktop must be running. The first run pulls the image (about 2 GB) and installs `node_modules` into a named volume; it is installed again only when `package-lock.json` changes. The whole suite takes under a minute.
 
 One test draws a case in both themes, and each worker mounts case after case into one page: the harness loads once, `mount` resets the theme, skin, width and the harness's records, and the demo world's sensors hold still in the harness (no drift), so a picture never depends on what ran before it. A case that changes the world (a click, a state) needs a page of its own (`page`, as `ef-calendar`). A local run fails a changed snapshot once; CI retries it once.
 
@@ -118,7 +118,7 @@ Never run `--update-snapshots` natively on macOS: the PNGs would be rendered wit
 
 ## Docs site tests
 
-`tests/docs/*.spec.ts` test what only the docs site has: the Playground (`docs/.vitepress/theme/playground/`) and the examples' Edit links into it. They run against the built site, so `npm run docs:build` comes first; `npm run test:docs` (`playwright.docs.config.ts`) serves `docs/.vitepress/dist` with Vite's preview on port 4175 (not `vitepress preview`, which compresses every response as it sends it: the browsers waited most of a second per file, and the suite took two to three minutes instead of about 20 s) and runs them in Chromium, its results in `test-results-docs/` (an integration run clears `test-results/` when it starts). Every test has a page of its own, so it starts with nothing in localStorage: no draft, nothing saved, the default preview settings. `tests/docs/util.ts` opens the Playground, reads and replaces the CodeMirror text (`expectYaml`, `typeYaml`: the YAML view, as CodeMirror draws only what it shows) and finds the visual editor's fields.
+`tests/docs/*.spec.ts` test what only the docs site has: the Playground (`docs/.vitepress/theme/playground/`) and the examples' Edit links into it. They run against the built site, so `npm run docs:build` comes first; `npm run test:docs` (`playwright.docs.config.ts`) serves `docs/.vitepress/dist` with `scripts/serve.mjs` on port 4175 (the files as they are; not `vitepress preview`, which compresses every response as it sends it: the browsers waited most of a second per file, and the suite took two to three minutes instead of about 20 s) and runs them in Chromium, its results in `test-results-docs/` (an integration run clears `test-results/` when it starts). Every test has a page of its own, so it starts with nothing in localStorage: no draft, nothing saved, the default preview settings. `tests/docs/util.ts` opens the Playground, reads and replaces the CodeMirror text (`expectYaml`, `typeYaml`: the YAML view, as CodeMirror draws only what it shows) and finds the visual editor's fields.
 
 What is covered: the first example, the Examples menu, a visual edit into the YAML and the preview and typed YAML back into the form, YAML and config errors (the preview keeps the last card that parsed), several cards and the picker, a card the visual editor does not edit, a layout's card edited through its own editor; the draft across a reload, saving, reopening, renaming, deleting with the in-menu confirmation, New, Copy YAML, share links in another browser (the hash cleared), `#edit=` links and an example's Edit link; the width presets and their view columns (a layout card's breakpoints), Columns and Rows into `grid_options`, the mode and the theme, the grid guides, the States drawer (a switch, a number, a select, Reset, freezing the demo home), the splitter; the page itself (the nav bar's link, no footer or heading, as tall as the screen, the nav bar container's width and its borders beyond it) and a phone (the view tabs, the ⋯ menu). The store and the Edit links' codec have unit tests of their own (`tests/unit/playground-store.test.ts`, `tests/unit/editable.test.ts`).
 

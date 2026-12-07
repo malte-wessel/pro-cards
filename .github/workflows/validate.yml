@@ -47,8 +47,8 @@ jobs:
       - run: npm run build
       - run: git diff --exit-code -- dist/
 
-  test:
-    name: Unit + integration tests
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,12 +58,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:unit
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=integration
+
+  integration:
+    # the suite split over two runners, each with a worker per core (playwright.config.ts)
+    name: Integration tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the tests run headless: the headless shell alone, not the full browser beside it
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test --project=integration --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-integration
+          name: playwright-report-integration-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
 
@@ -78,7 +95,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run docs:build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:docs
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -96,6 +113,11 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
     steps:
       - uses: actions/checkout@v4
+      # setup-node's cache is not there in the container: npm's own, by the lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-playwright-noble-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npx playwright test --project=visual
       - uses: actions/upload-artifact@v4

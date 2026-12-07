@@ -45,7 +45,7 @@ export const shoot = (
           const vw = page.viewportSize()?.width ?? 900;
           await mountView(page, shot.sections, { ...o, width: shot.width ?? vw - 2 * BODY_PAD });
         } else await mount(page, shot.cards ?? [], o);
-        // fonts + icons settled: every ha-icon has a path (in its ha-svg-icon), then one more frame
+        // fonts + icons settled: every ha-icon has a path (in its ha-svg-icon), then two more frames
         await page.waitForFunction(() =>
           [...document.querySelectorAll("*")].every(
             (e) =>
@@ -62,7 +62,9 @@ export const shoot = (
           ),
         );
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(150);
+        await page.evaluate(
+          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+        );
         // soft: a changed light snapshot still lets the dark one be checked
         await expect.soft(page.locator("#root")).toHaveScreenshot(`${file}-${theme}.png`);
       }

@@ -18,15 +18,17 @@ export default defineConfig({
   use: {
     // the site's base path
     baseURL: "http://localhost:4175/pro-cards/",
-    trace: "retain-on-failure",
+    // recording every test costs a quarter of a run: CI records the retry of a failed test, a
+    // local failure is run again with --trace=on
+    trace: process.env.CI ? "on-first-retry" : "off",
     timezoneId: "Europe/Berlin",
     locale: "en-GB",
   },
   webServer: {
-    // Vite's preview of the built site: VitePress's own compresses every response as it sends it
-    // (Brotli, most of a second for a large chunk), which made the browsers wait on one server
-    command:
-      "npx vite preview --outDir docs/.vitepress/dist --base /pro-cards/ --port 4175 --strictPort",
+    // the built site's files as they are (scripts/serve.mjs): VitePress's own preview compresses
+    // every response as it sends it (Brotli, most of a second for a large chunk) and Vite's gzips
+    // it, which made the browsers wait on one server
+    command: "node scripts/serve.mjs docs/.vitepress/dist 4175 /pro-cards/",
     url: "http://localhost:4175/pro-cards/",
     // always its own: a server left running would serve an older build
     reuseExistingServer: false,
