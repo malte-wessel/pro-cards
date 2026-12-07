@@ -349,6 +349,24 @@ test.describe("power flow card", () => {
     expect(arcs[0]).toContain("--red-color");
   });
 
+  test("summary: false leaves the line above the tree out; the card still tints", async ({
+    page,
+  }) => {
+    const size = () =>
+      page.evaluate(() => (window.pc.card(0) as unknown as PowerFlowCard).getCardSize());
+    await mount(page, { type: T, sources: SRC, home: HOME });
+    await pin(page);
+    const withLine = await size();
+    await mount(page, { type: T, sources: SRC, home: HOME, summary: false });
+    await pin(page, { [SOLAR]: "0.4", [BATT]: "0", [GRID]: "0", [HOME]: "2600", [OUTAGE]: "on" });
+    const c = card(page);
+    await expect(c.locator(".pnode")).toHaveCount(4);
+    await expect(c.locator(".psummary")).toHaveCount(0);
+    // an outage still tints the card, though no line names it
+    await expect(c.locator("ha-card")).toHaveClass(/tinted/);
+    expect(await size()).toBeLessThanOrEqual(withLine);
+  });
+
   test("home rules match watts whatever unit the home sensor reports", async ({ page }) => {
     // the demo solar sensor reports kW: as the home it reads 3.4 kW = 3400 W
     await mount(page, {

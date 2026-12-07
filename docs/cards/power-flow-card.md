@@ -21,7 +21,7 @@ sources:
 
 :::
 
-Solar covers the home first, then charges the battery, and the rest is exported; the battery and then the grid cover what is left. The line above the tree names the state (**Exporting**, **On battery**, **Importing** or **Balanced**) and how self-sufficient the home is right now.
+Solar covers the home first, then charges the battery, and the rest is exported; the battery and then the grid cover what is left. The line above the tree names the state (**Exporting**, **On battery**, **Importing** or **Balanced**) and how self-sufficient the home is right now. `summary: false` leaves that line out.
 
 A grid meter that counts every phase on its own can import and export at the same time. `both_ways: true` on an `import` / `export` pair tells the card so: the grid node then shows both values, in and out.
 
@@ -284,6 +284,7 @@ Home Assistant's card editor has the home, the sources and the consumers (each i
 | `consumer_style`       | `nodes`                               | `nodes`, or `list` for rows with a bar (with `direction: right`).                                               |
 | `other`                | `true` with consumers                 | The **Other** node; `false` leaves it out, `{ name, icon, icon_size }` styles it.                               |
 | `direction`            | `right`                               | `right` (sources → home → consumers) or `down`.                                                                 |
+| `summary`              | `true`                                | The line above the tree: the home's power, the state and the self-sufficiency; `false` leaves it out.           |
 | `flow_style`           | `dots`                                | `dots`, `lines`, `arrows`, or `none` (no motion).                                                               |
 | `idle_links`           | `dashed`                              | Links that carry nothing: `dashed`, `hidden` or `faint`.                                                        |
 | `idle_below`           | `20`                                  | Watts below which a link is idle and names no state; `0`: anything above nothing flows.                         |

@@ -402,6 +402,7 @@ const cs: Translation = {
   "editor.flow.field.consumer_style": "Spotřebiče jako",
   "editor.flow.field.flow_style": "Tok",
   "editor.flow.field.idle_links": "Nečinná spojení",
+  "editor.flow.field.summary": "Souhrnný řádek nad stromem",
   "editor.flow.field.other": "Uzel Ostatní pro zbytek",
   "editor.flow.field.idle_below": "Nečinné pod",
   "editor.flow.field.hide_consumers_below": "Skrýt spotřebiče pod",

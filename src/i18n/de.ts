@@ -403,6 +403,7 @@ const de: Translation = {
   "editor.flow.field.consumer_style": "Verbraucher als",
   "editor.flow.field.flow_style": "Fluss",
   "editor.flow.field.idle_links": "Inaktive Verbindungen",
+  "editor.flow.field.summary": "Zusammenfassung über dem Baum",
   "editor.flow.field.other": "Knoten „Sonstiges“ für den Rest",
   "editor.flow.field.idle_below": "Inaktiv unter",
   "editor.flow.field.hide_consumers_below": "Verbraucher ausblenden unter",

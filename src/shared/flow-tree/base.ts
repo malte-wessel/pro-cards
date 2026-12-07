@@ -91,7 +91,8 @@ export abstract class FlowTreeCardBase<C extends FlowTreeConfig> extends EntityC
     if (!cfg) return 3;
     // the tree as drawn now: hidden nodes take no room
     const view = this._computed?.view ?? cfg;
-    return this._headerRows() + Math.ceil((GEOM.summaryH + diagramHeight(view) + 36) / 56);
+    const summary = cfg.summary ? GEOM.summaryH : 0;
+    return this._headerRows() + Math.ceil((summary + diagramHeight(view) + 36) / 56);
   }
 
   // ----- visibility: the tree's nodes have conditions of their own -----
@@ -114,7 +115,7 @@ export abstract class FlowTreeCardBase<C extends FlowTreeConfig> extends EntityC
   // ----- DOM -----
   _buildBody(body: HTMLElement) {
     const cfg = this._config as C;
-    body.appendChild(buildSummary());
+    if (cfg.summary) body.appendChild(buildSummary());
     const diag = buildTree(cfg, (idx, cls) => this._row(idx, cls));
     diag.style.setProperty("--diag-h", `${diagramHeight(cfg)}px`);
     body.appendChild(diag);

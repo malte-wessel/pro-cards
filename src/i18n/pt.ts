@@ -403,6 +403,7 @@ const pt: Translation = {
   "editor.flow.field.consumer_style": "Consumidores como",
   "editor.flow.field.flow_style": "Fluxo",
   "editor.flow.field.idle_links": "Ligações inativas",
+  "editor.flow.field.summary": "Linha de resumo acima da árvore",
   "editor.flow.field.other": "Nó Outros para o resto",
   "editor.flow.field.idle_below": "Inativo abaixo de",
   "editor.flow.field.hide_consumers_below": "Ocultar consumidores abaixo de",

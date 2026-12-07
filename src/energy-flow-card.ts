@@ -12,7 +12,7 @@
  *     - { type: grid, import: sensor.grid_import_energy, export: sensor.grid_export_energy }
  *   home: sensor.home_energy               # optional; computed from the sources otherwise
  *   consumers: [ { entity }, { group, icon, entities: [...] } ]   # optional; "other" takes the rest
- *   consumer_style / direction / flow_style / idle_links / other   # as the power flow card
+ *   consumer_style / summary / direction / flow_style / idle_links / other   # as the power flow card
  *   hide_consumers_below: 0.5              # hide consumers below this (kWh); hide_below per room / consumer
  *   rules: [...]                           # on the home's energy in kWh: label, colour, tint_card
  *   title / icon / badges / tap_action / hold_action / double_tap_action

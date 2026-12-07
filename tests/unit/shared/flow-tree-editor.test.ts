@@ -112,6 +112,18 @@ describe("the flow cards' editor", () => {
     expect(back).toMatchObject({ period: "dashboard", collection_key: "energy_x" });
   });
 
+  it("writes `summary: false` while the summary line is off, nothing while it is on", () => {
+    const card = { type: P, sources: [] };
+    const form = flowToForm(card, "power");
+    expect(form.summary).toBe(true);
+    const off = flowFromForm({ ...form, summary: false }, card, "power");
+    expect(off).toEqual({ ...card, summary: false });
+    expect(flowToForm(off, "power").summary).toBe(false);
+    expect(flowFromForm({ ...flowToForm(off, "power"), summary: true }, off, "power")).toEqual(
+      card,
+    );
+  });
+
   it("writes the home as its entity id alone, else as an object", () => {
     const card = { type: P, home: "sensor.power_consumption", sources: [] };
     const form = flowToForm(card, "power");

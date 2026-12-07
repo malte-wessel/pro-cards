@@ -404,6 +404,7 @@ const fr: Translation = {
   "editor.flow.field.consumer_style": "Consommateurs en",
   "editor.flow.field.flow_style": "Flux",
   "editor.flow.field.idle_links": "Liens inactifs",
+  "editor.flow.field.summary": "Ligne de résumé au-dessus de l’arbre",
   "editor.flow.field.other": "Nœud Autres pour le reste",
   "editor.flow.field.idle_below": "Inactif en dessous de",
   "editor.flow.field.hide_consumers_below": "Masquer les consommateurs en dessous de",

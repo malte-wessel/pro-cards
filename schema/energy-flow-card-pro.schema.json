@@ -302,6 +302,11 @@
       "enum": ["nodes", "list"],
       "default": "nodes"
     },
+    "summary": {
+      "type": "boolean",
+      "default": true,
+      "description": "The summary line above the tree: the home's energy, the self-sufficiency, and the home rule's label (and the period without the picker). false leaves it out"
+    },
     "other": {
       "oneOf": [
         {

@@ -404,6 +404,7 @@ const es: Translation = {
   "editor.flow.field.consumer_style": "Consumidores como",
   "editor.flow.field.flow_style": "Flujo",
   "editor.flow.field.idle_links": "Enlaces inactivos",
+  "editor.flow.field.summary": "Línea de resumen sobre el árbol",
   "editor.flow.field.other": "Nodo Otros para el resto",
   "editor.flow.field.idle_below": "Inactivo por debajo de",
   "editor.flow.field.hide_consumers_below": "Ocultar consumidores por debajo de",

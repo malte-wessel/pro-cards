@@ -402,6 +402,7 @@ const sv: Translation = {
   "editor.flow.field.consumer_style": "Förbrukare som",
   "editor.flow.field.flow_style": "Flöde",
   "editor.flow.field.idle_links": "Inaktiva länkar",
+  "editor.flow.field.summary": "Sammanfattningsrad ovanför trädet",
   "editor.flow.field.other": "Övrigt-nod för resten",
   "editor.flow.field.idle_below": "Inaktiv under",
   "editor.flow.field.hide_consumers_below": "Dölj förbrukare under",

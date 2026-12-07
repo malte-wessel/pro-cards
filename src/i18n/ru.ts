@@ -402,6 +402,7 @@ const ru: Translation = {
   "editor.flow.field.consumer_style": "Вид потребителей",
   "editor.flow.field.flow_style": "Вид потока",
   "editor.flow.field.idle_links": "Неактивные связи",
+  "editor.flow.field.summary": "Строка сводки над деревом",
   "editor.flow.field.other": "Узел «Прочее» для остатка",
   "editor.flow.field.idle_below": "Неактивно ниже",
   "editor.flow.field.hide_consumers_below": "Скрывать потребителей ниже",

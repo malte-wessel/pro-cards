@@ -60,6 +60,7 @@ export interface RawFlowTreeConfig extends RawEntityCardBase {
   rules?: unknown;
   hide_consumers_below?: unknown;
   decimals?: unknown;
+  summary?: unknown;
 }
 
 // ----- the normalised config -----
@@ -145,6 +146,7 @@ export interface FlowTreeConfig extends EntityCardConfig {
   sources: Source[];
   consumers: Consumer[];
   hasGroups: boolean;
+  summary: boolean; // the summary line above the tree (`summary: false` leaves it out)
   // every pair runs both ways and shows both values (the energy card's period totals); else only
   // a solar-fed battery pair and a grid with `both_ways` (twoValued)
   gross: boolean;
@@ -446,6 +448,7 @@ export const normalizeFlowTree = (
     consumers,
     hasGroups: consumers.some((c) => c.kind === "group"),
     gross: opts.gross,
+    summary: raw.summary !== false,
     idleSet: raw.idle_below !== undefined && raw.idle_below !== null,
   };
 };

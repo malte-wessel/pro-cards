@@ -404,6 +404,7 @@ const pl: Translation = {
   "editor.flow.field.consumer_style": "Odbiorniki jako",
   "editor.flow.field.flow_style": "Przepływ",
   "editor.flow.field.idle_links": "Nieaktywne połączenia",
+  "editor.flow.field.summary": "Wiersz podsumowania nad drzewem",
   "editor.flow.field.other": "Węzeł „Inne” na resztę",
   "editor.flow.field.idle_below": "Bezczynne poniżej",
   "editor.flow.field.hide_consumers_below": "Ukryj odbiorniki poniżej",

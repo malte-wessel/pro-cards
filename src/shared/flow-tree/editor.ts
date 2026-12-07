@@ -151,6 +151,7 @@ export const flowToForm = (c: Raw, card: FlowCard): HaFormData => {
     d.collection_key = str(c.collection_key);
     d.period_picker = c.period_picker !== false;
   }
+  d.summary = c.summary !== false;
   return d;
 };
 
@@ -224,6 +225,7 @@ export const flowFromForm = (data: HaFormData, prev: Raw, card: FlowCard): Raw =
     if (changed("period_picker"))
       setOrDrop(c, "period_picker", false, data.period_picker !== false);
   }
+  if (changed("summary")) setOrDrop(c, "summary", false, data.summary !== false);
   return c;
 };
 
@@ -275,7 +277,7 @@ export const flowSchema = (
           select(k, values, (v) => F(hass, `${k}.${v}`)),
         ),
       ),
-      bool("other"),
+      grid(bool("summary"), bool("other")),
     ]),
     section(F(hass, "section.values"), ICONS.controls, [
       grid(
@@ -520,6 +522,7 @@ export const FLOW_LABELS: Record<string, StringKey> = {
       "fast_above",
       "period",
       "period_picker",
+      "summary",
       "collection_key",
       "type",
       "measure",

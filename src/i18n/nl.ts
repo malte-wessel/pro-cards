@@ -403,6 +403,7 @@ const nl: Translation = {
   "editor.flow.field.consumer_style": "Verbruikers als",
   "editor.flow.field.flow_style": "Stroom",
   "editor.flow.field.idle_links": "Inactieve verbindingen",
+  "editor.flow.field.summary": "Samenvattingsregel boven de boom",
   "editor.flow.field.other": "Knoop Overig voor de rest",
   "editor.flow.field.idle_below": "Inactief onder",
   "editor.flow.field.hide_consumers_below": "Verbruikers verbergen onder",

@@ -400,6 +400,7 @@ const en = {
   "editor.flow.field.consumer_style": "Consumers as",
   "editor.flow.field.flow_style": "Flow",
   "editor.flow.field.idle_links": "Idle links",
+  "editor.flow.field.summary": "Summary line above the tree",
   "editor.flow.field.other": "Other node for the rest",
   "editor.flow.field.idle_below": "Idle below",
   "editor.flow.field.hide_consumers_below": "Hide consumers below",

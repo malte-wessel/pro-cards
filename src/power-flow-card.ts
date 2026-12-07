@@ -11,6 +11,7 @@
  *   consumers: [ { entity }, { group, icon, entities: [...] } ]   # optional; "other" takes the rest
  *   consumer_style: nodes                  # nodes | list
  *   direction: right                       # right | down
+ *   summary: true                          # false: no summary line above the tree
  *   flow_style: dots                       # dots | lines | arrows
  *   expensive_above: 0.35                  # price threshold of the "Expensive" state
  *   hide_consumers_below: 20               # hide consumers drawing less (W); hide_below per room / consumer

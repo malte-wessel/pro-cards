@@ -401,6 +401,7 @@ const nb: Translation = {
   "editor.flow.field.consumer_style": "Forbrukere som",
   "editor.flow.field.flow_style": "Flyt",
   "editor.flow.field.idle_links": "Inaktive koblinger",
+  "editor.flow.field.summary": "Sammendragslinje over treet",
   "editor.flow.field.other": "Annet-node for resten",
   "editor.flow.field.idle_below": "Inaktiv under",
   "editor.flow.field.hide_consumers_below": "Skjul forbrukere under",

@@ -403,6 +403,7 @@ const it: Translation = {
   "editor.flow.field.consumer_style": "Utenze come",
   "editor.flow.field.flow_style": "Flusso",
   "editor.flow.field.idle_links": "Collegamenti inattivi",
+  "editor.flow.field.summary": "Riga di riepilogo sopra l'albero",
   "editor.flow.field.other": "Nodo Altro per il resto",
   "editor.flow.field.idle_below": "Inattivo sotto",
   "editor.flow.field.hide_consumers_below": "Nascondi utenze sotto",

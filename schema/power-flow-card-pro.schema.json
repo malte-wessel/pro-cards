@@ -408,6 +408,11 @@
       "enum": ["nodes", "list"],
       "default": "nodes"
     },
+    "summary": {
+      "type": "boolean",
+      "default": true,
+      "description": "The summary line above the tree: the home's power, the state (importing, exporting, on battery …) with the self-sufficiency, and the home rule's label. false leaves it out; a rule's tint_card and a red card for a grid offline or an expensive price stay"
+    },
     "other": {
       "oneOf": [
         {
