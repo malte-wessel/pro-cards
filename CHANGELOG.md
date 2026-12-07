@@ -1,6 +1,8 @@
 # Changelog
 
-## 3.4.0
+## 3.4.0 – Flow colours
+
+_Beta_
 
 ### What's new
 
