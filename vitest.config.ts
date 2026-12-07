@@ -9,5 +9,9 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     environment: "happy-dom",
+    // a VM context per file in a few threads, not a process per file: every file is still on its
+    // own, the run takes half as long
+    pool: "vmThreads",
+    setupFiles: ["tests/unit/setup.ts"],
   },
 });

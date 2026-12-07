@@ -19,6 +19,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // CI's runners do nothing else: a worker per core there. Locally Playwright's half of the
+  // cores, which is right for the visual run in Docker; `npm run test:e2e` asks for more
+  workers: process.env.CI ? "100%" : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   timeout: 30_000,
   // a fixed number of pixels, whatever the screenshot's size (a share of a whole dashboard let a
@@ -41,10 +44,11 @@ export default defineConfig({
   },
   // the harness built and served as files: a page loads one bundle instead of a hundred modules
   // through the dev server, which also no longer competes with the browsers for the CPU (the
-  // integration run takes about half as long); the build is a second or two
+  // integration run takes about half as long); the build is a second or two. Served as they are
+  // (scripts/serve.mjs): Vite's preview would gzip the bundle again for every page
   webServer: {
     command:
-      "npx vite build tests/harness --outDir dist --emptyOutDir --logLevel warn && npx vite preview tests/harness --outDir dist --port 4174 --strictPort",
+      "npx vite build tests/harness --outDir dist --emptyOutDir --logLevel warn && node scripts/serve.mjs tests/harness/dist 4174",
     url: "http://localhost:4174/",
     // always its own, freshly built: a server left running from an earlier run would serve an old build
     reuseExistingServer: false,

@@ -134,15 +134,34 @@ const hours: Hour[] = [];
 const cum = new Map<keyof Hour, number[]>(); // per quantity: what the meter counted before hour n
 let soc = 5; // kWh in the battery
 
+// what a day's hours share: its random draws, whether it is a weekday, its year's first instant.
+// Found once per day, not per hour: the hours are simulated in order, on every page load
+let dayKey = -1,
+  cloud = 0,
+  washerDraw = 0,
+  evDraw = 0,
+  weekday = false,
+  yearStart = 0;
+const enterDay = (d: Date) => {
+  const key = (d.getFullYear() * 12 + d.getMonth()) * 31 + d.getDate();
+  if (key === dayKey) return;
+  dayKey = key;
+  const day = d.toDateString();
+  cloud = rand(`cloud ${day}`);
+  washerDraw = rand(`washer ${day}`);
+  evDraw = rand(`ev ${day}`);
+  weekday = d.getDay() >= 1 && d.getDay() <= 5;
+  yearStart = new Date(d.getFullYear(), 0, 1).getTime();
+};
+
 const simulate = (n: number): Hour => {
   const t = ORIGIN + n * HOUR,
     d = new Date(t);
+  enterDay(d);
   const h = d.getHours() + 0.5;
-  const day = d.toDateString();
-  const doy = Math.floor((t - new Date(d.getFullYear(), 0, 1).getTime()) / 86400e3);
+  const doy = Math.floor((t - yearStart) / 86400e3);
   // 1 in midsummer, 0.1 in midwinter
   const season = 0.55 + 0.45 * Math.cos((2 * Math.PI * (doy - 172)) / 365);
-  const cloud = rand(`cloud ${day}`);
   const solar =
     Math.max(0, Math.sin(((h - 6) / 13) * Math.PI)) *
     4.2 *
@@ -150,9 +169,8 @@ const simulate = (n: number): Hour => {
     (0.2 + 0.8 * season);
   const heatPump =
     (0.15 + (0.3 * (1 + Math.cos((2 * Math.PI * (h - 5)) / 24))) / 2) * (1.7 - 1.4 * season);
-  const washer = rand(`washer ${day}`) < 0.45 && Math.floor(h) === 10 ? 0.9 : 0;
-  const ev = rand(`ev ${day}`) < 0.3 && h > 19 && h < 22 ? 3.6 : 0;
-  const weekday = d.getDay() >= 1 && d.getDay() <= 5;
+  const washer = washerDraw < 0.45 && Math.floor(h) === 10 ? 0.9 : 0;
+  const ev = evDraw < 0.3 && h > 19 && h < 22 ? 3.6 : 0;
   const office = weekday && h > 8 && h < 17 ? 0.17 : 0.02;
   const rest = 0.22 + (h > 6 && h < 9 ? 0.54 : h > 17 && h < 22 ? 0.84 : 0);
   const home = heatPump + washer + ev + office + rest;

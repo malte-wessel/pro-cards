@@ -346,9 +346,7 @@ describe("another entity picked in the editor", () => {
         for (const to of TO) {
           if (to === cfg.entity) continue;
           const e = open(type, cfg);
-          await tick();
           e.change({ entity: to });
-          await tick();
           const out = e.sent.at(-1)!;
           e.ed.remove();
           expect(out.entity).toBe(to);

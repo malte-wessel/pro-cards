@@ -15,6 +15,7 @@ export default tseslint.config(
       "coverage/",
       "tests/harness/dist/",
       "node_modules/",
+      ".claude/worktrees/",
       "**/*.vue",
     ],
   },
