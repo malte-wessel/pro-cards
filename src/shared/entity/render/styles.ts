@@ -146,12 +146,17 @@ const STYLE_POSTER = `
 `;
 // the header badges (render/badge.ts): the row is the pill (.pb) of its style (b-outline, b-soft,
 // b-filled, b-tag; b-plain draws none, but keeps its shape) and size (b-s, b-m, b-l: 24 / 30 /
-// 36 px high). A filled pill
+// 36 px high, taller where a theme's larger text needs it: the line height and the same room
+// around it, so the text never runs over the pill's edge). A filled pill
 // draws its glyphs in --b-ink, every other one in the row's colour
 const STYLE_BADGES = `
-  .row.hval.b-s { --b-h: 24px; --b-ps: 6px; --b-pe: 8px; --b-gap: 4px; --b-icon: 14px; --b-ring: 16px; --b-th: 16px; --b-tw: 28px; }
-  .row.hval.b-m { --b-h: 30px; --b-ps: 8px; --b-pe: 10px; --b-gap: 6px; --b-icon: 16px; --b-ring: 20px; --b-th: 22px; --b-tw: 38px; }
-  .row.hval.b-l { --b-h: 36px; --b-ps: 10px; --b-pe: 12px; --b-gap: 6px; --b-icon: 18px; --b-ring: 24px; --b-th: 28px; --b-tw: 48px; }
+  .row.hval.b-s { --b-lh: ${lh(12, 16)}; --b-h: max(24px, calc(var(--b-lh) + 8px)); --b-ps: 6px; --b-pe: 8px; --b-gap: 4px; --b-icon: 14px; --b-ring: 16px; --b-th: 16px; --b-tw: 28px; }
+  .row.hval.b-m { --b-lh: ${lh(13, 16)}; --b-h: max(30px, calc(var(--b-lh) + 14px)); --b-ps: 8px; --b-pe: 10px; --b-gap: 6px; --b-icon: 16px; --b-ring: 20px; --b-th: 22px; --b-tw: 38px; }
+  .row.hval.b-l { --b-lh: ${lh(14, 20)}; --b-h: max(36px, calc(var(--b-lh) + 16px)); --b-ps: 10px; --b-pe: 12px; --b-gap: 6px; --b-icon: 18px; --b-ring: 24px; --b-th: 28px; --b-tw: 48px; }
+  /* (a plain pill's text is a step larger) */
+  .row.hval.b-s.b-plain { --b-lh: ${lh(13, 16)}; }
+  .row.hval.b-m.b-plain { --b-lh: ${lh(14, 20)}; --b-h: max(30px, calc(var(--b-lh) + 10px)); }
+  .row.hval.b-l.b-plain { --b-lh: ${lh(16, 20)}; }
   .row.hval.pb { height: var(--b-h); box-sizing: border-box; padding: 0 var(--b-pe) 0 var(--b-ps); gap: var(--b-gap); border-radius: 999px; }
   .header .hvals:has(> .pb) { gap: 6px; }
   .row.hval.pb > :is(ha-icon, ha-state-icon) { flex: none; --mdc-icon-size: var(--b-icon); }
@@ -164,7 +169,7 @@ const STYLE_BADGES = `
   /* plain: the pill draws nothing, so it takes no more height than its text and icon (20 px; the
      pill reaches past it, for the hover layer), and the last one at a header's end reaches out by
      its end padding: its value ends where the content does, in line with the rows below it */
-  .row.hval.b-plain { margin-block: calc((var(--b-h) - 20px) / -2); }
+  .row.hval.b-plain { margin-block: calc((var(--b-h) - max(20px, var(--b-lh))) / -2); }
   /* its glyphs as the header always drew its items, larger at m and l */
   .row.hval.b-plain > :is(ha-icon, ha-state-icon) { --mdc-icon-size: 18px; }
   .row.hval.b-s.b-plain :is(.state, .secondary) { ${type(13, 16)} }

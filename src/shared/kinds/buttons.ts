@@ -32,7 +32,8 @@ const GONE: Record<string, string> = {
 // the keys a button's rule does not take
 const RULE_GONE: Record<string, string> = {
   label: "label is value (the text in place of the value)",
-  status: "status is value (the text in place of the value)",
+  status:
+    "a button has no status line: write value, the text a button's rule shows in place of its value",
   tint_card: "a button's rule tints no card (the card's own rules do)",
   visual: "a button's rule sets no visual",
   style: "a button has no style: active fills it",

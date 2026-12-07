@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.0
+
+### Fixes
+
+- Power and energy flow: with many sources, labels slipped under their nodes, onto each other or across the lanes into the home. A source's label now keeps its own place above its line (only the last source's may go below it, as before), and the home moves right or the name is cut (never the value) until no lane crosses it.
+- A badge's pill grows with a theme's larger text, which ran over its edge; at Home Assistant's sizes it is as before.
+- A plain badge without an icon shows the colour of its own rule or `color` on its value, where it showed nowhere.
+- A badge's or a button's rule with `status` says to write `value` instead: neither has a status line.
+
 ## 3.3.0 – Schedules and pop-ups
 
 _2026-11-30_

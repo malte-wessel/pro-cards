@@ -170,6 +170,14 @@ export const inlineVisualEl = (
   return trendEl(ctx, ent, m, (ctx.now - t0) / 3600e3);
 };
 
+// a plain pill colours only its icon, as Home Assistant's header items do; without one the colour
+// would show nowhere, so its value takes the colour the badge's own `color` or a rule of its own
+// sets (not the kind's or the state's: an icon-less badge's value stays as it was by default)
+const inkedValue = (ent: EntityItem, m: EntityModel, icon: string) =>
+  icon === "none" &&
+  (m.look.style ?? ent.badge.style) === "plain" &&
+  (!!ent.color || (!!m.look.rule?.color && ent.rules.includes(m.look.rule)));
+
 // a v3 card's badge: its icon place, the name, the value, the visual after it, the switch
 const fillPill = (
   ctx: RenderCtx,
@@ -187,7 +195,10 @@ const fillPill = (
       icon.ring ? ringEl(ctx, ent, m, true, icon.ringColor) : iconOrPictureEl(ctx, m.look, m.st),
     );
   if (ent.item.showName) el.appendChild(span("secondary", nameOf(ctx, ent, m.st)));
-  if (ent.item.showValue) el.appendChild(valueEl(ctx, ent, m, age));
+  if (ent.item.showValue) {
+    const value = el.appendChild(valueEl(ctx, ent, m, age));
+    if (inkedValue(ent, m, icon.type)) value.classList.add("accent");
+  }
   if (ent.visual === "bar") el.appendChild(barEl(m));
   else if (ent.visual === "sparkline")
     el.appendChild(sparkEl(ctx, ent, startOf(ctx, pill.hours), null));

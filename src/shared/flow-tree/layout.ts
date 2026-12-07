@@ -475,20 +475,57 @@ export const layoutTree = (
   if (right) {
     // the home column clears the source labels; the columns keep a least distance on narrow
     // cards and spread on wide ones
-    // only a source label in the home's band (beside it, above its line) must clear the home –
-    // and the block where the lanes turn into it, between the label and the home
+    // A source label must clear what runs through its slot: in the home's band (beside it) the
+    // home and the whole block where the lanes turn into it; elsewhere the legs of the lanes that
+    // pass it (the sources further out on its side, whose lanes turn later, nearer the home), the
+    // first of them `u` lanes from the home's centre (0: the block); else, level with the home's
+    // lines out, the home's circle (a narrow card puts the home close to the sources).
     const bandH = [bH - rH - 2, bH + rH + 2];
-    const turns = Math.max(0, ...laneOffsets(bS, bH).map((o) => Math.abs(o))) + GEOM.radius + 4 + 4;
-    // where the home clears a label of width w beside the source column
-    const clearFor = (w: number) => aS + rS + GEOM.labelGap + w + 3 + turns + rH;
-    const inBand = cfg.sources.map((s, i) => {
-      const h = srcLabelHeight(cfg, s),
-        mid = bS[i] - s.d / 2 - 4;
-      return mid + h / 2 > bandH[0] && mid - h / 2 < bandH[1];
+    const offs = laneOffsets(bS, bH);
+    const outerLane = Math.max(0, ...offs.map((o) => Math.abs(o))) / GEOM.lane;
+    // where the home clears a label of width w whose first leg is `u` lanes off its centre: 4 px
+    // before that leg (the lanes turn `GEOM.radius + 4` before the home, a lane apart), or 3 px
+    // before the block and its corners (u = 0)
+    const clearAt = (w: number, u: number) =>
+      aS +
+      rS +
+      GEOM.labelGap +
+      w +
+      rH +
+      GEOM.radius +
+      (outerLane - u) * GEOM.lane +
+      (u === 0 ? 3 + 8 : 4 + 4);
+    // each lane's leg across the flow (null: it runs straight in)
+    const legs = bS.map((b, i) => {
+      const end = bH + offs[i];
+      return Math.abs(b - end) < 0.5 ? null : [Math.min(b, end), Math.max(b, end)];
     });
-    const band = cfg.sources.filter((_, i) => inBand[i]);
-    const fullClear = Math.max(0, ...band.map((s) => clearFor(widthOf(s.id))));
-    const valueClear = Math.max(0, ...band.map((s) => clearFor(sizes.get(s.id)?.vw ?? 0)));
+    const outs = homeTargets.map((b) => b0 + b);
+    const homeSpan = [Math.min(bandH[0], ...outs), Math.max(bandH[1], ...outs)];
+    // where the home clears a label of width w left of its circle (its node's 2 px)
+    const clearHome = (w: number) => aS + rS + GEOM.labelGap + w + 4 + rH + 2;
+    const clearOf = cfg.sources.map((s, i): number | "home" | null => {
+      const h = srcLabelHeight(cfg, s);
+      // (the band: the label's middle a node's radius and 4 px above the line)
+      const mid = bS[i] - s.d / 2 - 4;
+      if (mid + h / 2 > bandH[0] && mid - h / 2 < bandH[1]) return 0;
+      // the last source's label goes below its line where something crosses its slot: nothing
+      // is below it, and no lane passes there (`placeLabels`)
+      if (i === bS.length - 1) return null;
+      const c = bS[i] - slotRise(s.d, h);
+      const lanes = legs.flatMap((l, k) =>
+        l && l[0] < c + h / 2 + 3 && l[1] > c - h / 2 - 3 ? [Math.abs(offs[k]) / GEOM.lane] : [],
+      );
+      if (lanes.length) return Math.min(...lanes);
+      return c - h / 2 < homeSpan[1] && c + h / 2 > homeSpan[0] ? "home" : null;
+    });
+    const held = cfg.sources.flatMap((s, i) => {
+      const u = clearOf[i];
+      if (u === null) return [];
+      return [{ s, need: (w: number) => (u === "home" ? clearHome(w) : clearAt(w, u)) }];
+    });
+    const fullClear = Math.max(0, ...held.map(({ s, need }) => need(widthOf(s.id))));
+    const valueClear = Math.max(0, ...held.map(({ s, need }) => need(sizes.get(s.id)?.vw ?? 0)));
     aC = along - (rLeaf + 14);
     // the room column: its labels sit centred above the rooms, right of the home's trunk
     const maxRoomW = Math.max(
@@ -548,9 +585,9 @@ export const layoutTree = (
     // the consumers' lanes turn before their labels: the home moves left for them where it can
     else aH = Math.max(minH, Math.min(along * 0.5, lanesFit ? lanesFull : Infinity));
     aH = Math.min(aH, along - rH - 2);
-    // a source label beside the home that it does not clear in full: its name cut to the room
-    for (const s of band) {
-      const room = aH - (clearFor(0) - aS - rS - GEOM.labelGap) - (aS + rS + GEOM.labelGap);
+    // a source label the home does not clear in full: its name cut to the room
+    for (const { s, need } of held) {
+      const room = aH - need(0);
       if (widthOf(s.id) > room) srcCut.set(s.id, Math.max(0, room));
     }
     aG = listRows ? aH + Math.max(55, along * 0.16) : aH + (aC - aH) * 0.36;

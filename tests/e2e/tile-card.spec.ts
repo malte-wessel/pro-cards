@@ -232,6 +232,32 @@ test.describe("tile status and badges", () => {
     await expect(card(page, 1).locator(".tcorner .pstatus")).toHaveClass(/b-tag/);
   });
 
+  test("a plain badge without an icon draws its value in the colour its own rule sets", async ({
+    page,
+  }) => {
+    const badge = { entity: "sensor.living_room_humidity", style: "plain", icon: false };
+    await mount(page, {
+      type: T,
+      entity: "sensor.living_room_humidity",
+      badges: [
+        // its rule (the humidity is 48 %): its value turns green
+        { ...badge, rules: [{ below: 50, color: "#88e788" }] },
+        // no rule matches, no colour of its own: the value as it was
+        { ...badge, rules: [{ above: 90, color: "#ff453a" }] },
+        // with its icon, the icon takes the colour, the value stays as Home Assistant draws it
+        { ...badge, icon: undefined, rules: [{ below: 50, color: "#88e788" }] },
+      ],
+    });
+    const values = card(page).locator(".tcorner .row.hval .state");
+    const colour = (i: number) => values.nth(i).evaluate((e) => getComputedStyle(e).color);
+    expect(await colour(0)).toBe("rgb(136, 231, 136)");
+    const plain = await card(page)
+      .locator(".tinfo .primary")
+      .evaluate((e) => getComputedStyle(e).color);
+    expect(await colour(1)).toBe(plain);
+    expect(await colour(2)).toBe(plain);
+  });
+
   test("a status badge always shows: the entity's state where the type says nothing more", async ({
     page,
   }) => {

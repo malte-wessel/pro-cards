@@ -181,7 +181,8 @@ const GONE: Record<string, (v: unknown) => string> = {
 };
 // (a rule's `label`, the 2.9 betas' spelling, is read as its value until 4.0: parseRule)
 const RULE_GONE: Record<string, string> = {
-  status: "status is value (the text in place of the value)",
+  status:
+    "a badge has no status line: write value, the text a badge's rule shows in place of its value",
   tint_card: "a badge's rule tints no card (the card's own rules do)",
   visual: "a badge's rule sets no visual",
   active: "a badge is never filled: active is a button's",

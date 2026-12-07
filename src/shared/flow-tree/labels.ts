@@ -44,6 +44,7 @@ const segBox = (s: Seg, pad: number): Box => [
 interface Row {
   h: number;
   r: number;
+  last?: string; // direction: right – the last source, whose label may go below its line
 }
 // the candidate places of a label, best first
 const candidates = (nd: LNode, dir: Direction, h: number, row: Row): Cand[] => {
@@ -90,7 +91,10 @@ const candidates = (nd: LNode, dir: Direction, h: number, row: Row): Cand[] => {
     else if (nd.under) pref = [below, above];
     else if (nd.kind === "consumer" || nd.kind === "other")
       pref = [leftAbove, leftBelow, rightMid, below, above];
-    else pref = [rightAbove, rightBelow, rightMid, leftAbove, leftBelow];
+    // a source: its own slot above its line, which the column's pitch reserves and the home's
+    // place (or its name's cut) keeps clear of the lanes; below its line is the next source's
+    // slot, so only the last source's label goes there, where its own is taken
+    else return nd.id === row.last ? [rightAbove, rightBelow] : [rightAbove];
   } else {
     if (nd.kind === "home") pref = [rightMid, leftMid, belowRight, belowLeft];
     else if (nd.kind === "group" || nd.column === "group")
@@ -126,6 +130,7 @@ export const placeLabels = (
   const row: Row = {
     h: Math.max(0, ...sizes.filter((s) => sources.some((n) => n.id === s.id)).map((s) => s.h)),
     r: Math.max(0, ...sources.map((n) => n.d / 2)),
+    last: sources.reduce<LNode | undefined>((a, n) => (a && a.y >= n.y ? a : n), undefined)?.id,
   };
   const out: PlacedLabel[] = [];
   // The device labels a box would need cut to clear it (by their place, the width each keeps),

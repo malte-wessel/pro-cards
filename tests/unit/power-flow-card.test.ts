@@ -50,6 +50,7 @@ import {
   layoutTree,
   ringWidth,
   sourceRow,
+  type LabelBox,
 } from "../../src/shared/flow-tree/layout.ts";
 import { placeLabels, type PlacedLabel } from "../../src/shared/flow-tree/labels.ts";
 import { COLORS, GEOM } from "../../src/shared/flow-tree/constants.ts";
@@ -1604,6 +1605,77 @@ describe("power flow layout", () => {
       expect(placed.align).toBe("l");
       expect(placed.y).toBeLessThan(battery.y);
     }
+  });
+
+  it("keeps every source label in its own slot, clear of the lines and nodes, however many sources", () => {
+    // the lanes into the home turn right of the labels, so the legs of the sources further out
+    // pass the labels of those nearer the home; a narrow card puts the home and its lines out
+    // close to them (two sources: neither label is passed by a lane, both are by the home's)
+    const rooms = [
+      { group: "Bath", entities: ["sensor.a", "sensor.b", "sensor.c"] },
+      "sensor.d",
+      { group: "Pool", entities: ["sensor.e", "sensor.f"] },
+      "sensor.g",
+    ];
+    const list = ["sensor.a", "sensor.b", "sensor.c"];
+    for (const n of [2, 3, 4, 8])
+      for (const consumers of [rooms, list])
+        for (const name of [80, 110]) {
+          const sources = [
+            ...Array.from({ length: n - 1 }, (_, i) => ({
+              type: "solar",
+              entity: `sensor.pv${i}`,
+            })),
+            { type: "grid", power: "sensor.grid" },
+          ];
+          const cfg = normalizePowerFlowConfig({ sources, consumers });
+          const { f } = flowsOf(cfg, { "sensor.grid": "740", "sensor.a": "40" });
+          const sizes = new Map(
+            cfg.sources.map((s) => [s.id, { w: name, h: 32, vw: 36 }] as [string, LabelBox]),
+          );
+          for (const width of [280, 320, 360, 420, 508, 548, 620, 720]) {
+            const at = `${n} sources, ${consumers === rooms ? "rooms" : "list"}, ${width} px`;
+            const l = layoutTree(cfg, width, f.edges, sizes);
+            // as the card draws them: a name cut to its room, never the value
+            const labels = [...sizes].map(([id, s]) => {
+              const max = l.nodes.find((nd) => nd.id === id)?.labelMax;
+              return { id, h: s.h, vw: s.vw, w: max === undefined ? s.w : Math.max(max, s.vw!) };
+            });
+            const placed = placeLabels(l, labels, "right");
+            const boxes = placed.map((p) => [p.x, p.y - p.h / 2, p.x + p.w, p.y + p.h / 2]);
+            const legs = l.edges.flatMap((e) => segmentsOf(e.pts));
+            placed.forEach((p, i) => {
+              const nd = l.nodes.find((x) => x.id === p.id)!;
+              // right of its node, above its line: only the last source's below it, where its
+              // own slot is taken (nothing is below it)
+              expect(p.align, at).toBe("l");
+              if (i < n - 1) expect(p.y, at).toBeLessThan(nd.y);
+              const [x1, y1, x2, y2] = boxes[i];
+              const hit = (a: number[]) => a[0] < x2 && a[2] > x1 && a[1] < y2 && a[3] > y1;
+              // no line runs through it …
+              for (const [[ax, ay], [bx, by]] of legs)
+                expect(
+                  hit([
+                    Math.min(ax, bx) - 3,
+                    Math.min(ay, by),
+                    Math.max(ax, bx) + 3,
+                    Math.max(ay, by),
+                  ]),
+                  `${p.id}: ${at}`,
+                ).toBe(false);
+              // … no node, no other label
+              for (const o of l.nodes)
+                if (o.d > 0)
+                  expect(
+                    hit([o.x - o.d / 2, o.y - o.d / 2, o.x + o.d / 2, o.y + o.d / 2]),
+                    `${p.id} on ${o.id}: ${at}`,
+                  ).toBe(false);
+              boxes.forEach((b, k) => {
+                if (k !== i) expect(hit(b), at).toBe(false);
+              });
+            });
+          }
+        }
   });
 
   it("puts the devices' labels below them where the rooms' labels leave no room beside", () => {

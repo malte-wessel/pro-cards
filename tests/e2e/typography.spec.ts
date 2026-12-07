@@ -113,6 +113,59 @@ test.describe("typography", () => {
     expect(await style(name, "letter-spacing")).toBe("normal");
   });
 
+  test("a badge's pill keeps Home Assistant's heights at its sizes, plain too", async ({
+    page,
+  }) => {
+    const sizes = { s: 24, m: 30, l: 36 };
+    await mount(page, {
+      type: "custom:tile-card-pro",
+      entity: "sensor.living_room_humidity",
+      badges: (["outline", "plain"] as const).flatMap((style) =>
+        Object.keys(sizes).map((size) => ({ entity: "sensor.outdoor_humidity", style, size })),
+      ),
+    });
+    // the pill's height as everything sized from it reads it (a ring's or a switch's room, the
+    // tap area, a sparkline), a plain pill's too though it draws none
+    const heights = await card(page)
+      .locator(".row.hval.pb")
+      .evaluateAll((els) =>
+        els.map((e) => {
+          const probe = e.appendChild(document.createElement("i"));
+          probe.style.cssText = "position: absolute; height: var(--b-h)";
+          const h = probe.getBoundingClientRect().height;
+          probe.remove();
+          return h;
+        }),
+      );
+    expect(heights).toEqual([24, 30, 36, 24, 30, 36]);
+  });
+
+  test("a badge's pill grows with a larger text, at its own size by default", async ({ page }) => {
+    const tile = {
+      type: "custom:tile-card-pro",
+      entity: "sensor.living_room_humidity",
+      show_value: false,
+      status_badge: true,
+      badges: [{ entity: "sensor.outdoor_humidity", style: "outline" }],
+    };
+    await mount(page, tile, { width: 400 });
+    const pills = card(page).locator(".row.hval.pb");
+    for (const p of await pills.all()) expect((await box(p)).height).toBe(24);
+    await card(page).evaluate((el) => {
+      const s = document.createElement("style");
+      s.textContent = "ha-card { --ha-font-size-s: 24px; --ha-font-size-m: 24px; }";
+      el.shadowRoot!.appendChild(s);
+    });
+    for (const p of await pills.all()) {
+      await expect.poll(async () => (await box(p)).height).toBeGreaterThan(24);
+      const pill = await box(p),
+        text = await box(p.locator(".state"));
+      // the text inside its frame, with the room a 24 px pill leaves around its line
+      expect(text.top).toBeGreaterThanOrEqual(pill.top);
+      expect(text.bottom).toBeLessThanOrEqual(pill.bottom);
+    }
+  });
+
   test("the power flow's labels do not overlap at a larger size", async ({ page }) => {
     for (const skin of [undefined, "large"]) {
       await mount(page, FLOW, { skin, width: 520 });
