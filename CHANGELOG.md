@@ -6,6 +6,7 @@
 
 - **A hold takes `variant: tinted`**: `control: { type: hold, variant: tinted }`, or a switch with `confirm: true`, shows on in its colour at 20 %, as a tinted switch does, so switches with and without a hold look alike.
 - **A room's colour on the power and energy flow cards**: `color` on a room (`group:`) colours its icon, which was always the home's colour; its lines keep their energy's colours. The visual editor's colour field for a room, which did nothing, now works.
+- **A source's colour reaches its lines on the power and energy flow cards**: a source with a `color` of its own, or a matching rule's, draws its lines in it (into the home, a battery or the grid) and its share of the home's ring, where only its icon took it. Sources without a colour keep the energy colours.
 
 ### Fixes
 

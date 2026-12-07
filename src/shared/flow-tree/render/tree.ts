@@ -36,7 +36,7 @@ import {
   type LNode,
   type TreeLayout,
 } from "../layout.ts";
-import { edgeColor, sourceColor, type FlowNow, type Flows } from "../model.ts";
+import { homeRing, linkColor, sourceColor, type FlowNow, type Flows } from "../model.ts";
 import { arcPath, ringArcs } from "../path.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -271,6 +271,19 @@ const iconFor = (st: TreeState, nd: LNode, look: Look | null): string => {
   return look?.fallbackIcon || ICONS.consumer;
 };
 
+// the sources with a colour of their own (written, or a matching rule's): their links and their
+// share of the home's ring take it
+const ownColors = (st: TreeState): Map<string, string> => {
+  const own = new Map<string, string>();
+  for (const s of st.cfg.sources) {
+    const ent = st.cfg.entities[s.idx],
+      look = st.models[s.idx]?.look;
+    if (ent && look && (ent.color || look.rule?.color))
+      own.set(s.id, cssColor(look.color, COLORS.home));
+  }
+  return own;
+};
+
 // the colour of a node: an explicit colour or a rule wins, else the energy colour of its flow (a
 // room, which has no entity, its own colour, else the home's)
 const colorFor = (st: TreeState, nd: LNode, ent: EntityItem | null, look: Look | null): string => {
@@ -309,7 +322,15 @@ const setRing = (lead: HTMLElement, nd: LNode, segs: { color: string; f: number 
     segs.map((s) => s.f),
     r,
   );
-  const paths = lead.querySelectorAll<SVGPathElement>("path.prog");
+  // (a path per segment: the home's ring has one more for each source with a colour of its own)
+  const svg = lead.querySelector("svg.ring");
+  let paths = lead.querySelectorAll<SVGPathElement>("path.prog");
+  if (svg && paths.length < arcs.length) {
+    const sw = paths[0]?.getAttribute("stroke-width") ?? "";
+    for (let i = paths.length; i < arcs.length; i++)
+      svg.appendChild(svgEl("path", { class: "prog", "stroke-width": sw, d: "" }));
+    paths = lead.querySelectorAll<SVGPathElement>("path.prog");
+  }
   paths.forEach((p, i) => {
     const a = arcs[i];
     if (!a) {
@@ -534,10 +555,11 @@ export const updateTree = (diag: HTMLElement, prelim: TreeState) => {
     if (drawnEdges.has(id)) laneEls.set(id, l);
     else l.remove();
   }
+  const own = ownColors(st);
   layout.edges.forEach((e) => {
     const w = flows.edges[e.fi]?.w ?? 0;
     const active = isActive(w, cfg.idleBelow);
-    const color = edgeColor(e.kind, w);
+    const color = linkColor(flows.edges[e.fi] ?? { from: "", kind: e.kind, w }, own);
     let track = trackEls.get(e.id);
     if (!track) {
       track = svgEl("path", { class: "link", d: e.d, "data-edge": e.id }) as SVGPathElement;
@@ -590,20 +612,7 @@ export const updateTree = (diag: HTMLElement, prelim: TreeState) => {
     const lead = qs(el, ".lead");
     fillShape(st, qs(lead, ".shape"), iconFor(st, nd, look), m);
     if (nd.kind === "home") {
-      const H = flows.H;
-      setRing(
-        lead,
-        nd,
-        H > 0
-          ? [
-              { color: COLORS.solar, f: flows.sH / H },
-              { color: COLORS.battOut, f: flows.bH / H },
-              { color: COLORS.generator, f: flows.gHGen / H },
-              { color: COLORS.nonFossil, f: flows.gHClean / H },
-              { color: COLORS.gridIn, f: (flows.gH - flows.gHClean - flows.gHGen) / H },
-            ]
-          : [],
-      );
+      setRing(lead, nd, homeRing(flows, own));
     } else if (lead.classList.contains("ring")) {
       const src = sourceOf(st, nd),
         cfgSrc = cfg.sources.find((s) => s.id === nd.id);

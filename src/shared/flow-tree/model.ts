@@ -158,7 +158,48 @@ export const sourceColor = (s: SourceNow, offline: boolean, idle: number = IDLE_
   if (s.kind === "battery") return w > 0 ? COLORS.battOut : COLORS.battIn;
   return w > 0 ? COLORS.gridIn : COLORS.gridOut;
 };
-// the colour of a link; a consumer link running backwards carries what the device produces
+// The colour of a link; a consumer link running backwards carries what the device produces. A
+// link out of a source with a colour of its own (`own`: source id → colour) takes that colour,
+// whatever it feeds: the home, a battery or the grid.
+export const linkColor = (e: Pick<EdgeFlow, "from" | "kind" | "w">, own: Map<string, string>) =>
+  own.get(e.from) ?? edgeColor(e.kind, e.w);
+
+// The home's ring: its power by where it comes from, as the links into it are coloured. A source
+// with a colour of its own is a segment of its own in that colour, taken out of its kind's (a grid
+// with a colour of its own takes its import out of the low-carbon part pro rata).
+export const homeRing = (f: Flows, own: Map<string, string>): { color: string; f: number }[] => {
+  if (f.H <= 0) return [];
+  const into = new Map<string, { w: number; kind: EdgeKind }>();
+  for (const e of f.edges)
+    if (e.to === "home" && e.w > 0 && own.has(e.from)) {
+      const was = into.get(e.from);
+      into.set(e.from, { w: (was?.w ?? 0) + e.w, kind: e.kind });
+    }
+  const mine = (kinds: EdgeKind[]) => [...into.values()].filter((x) => kinds.includes(x.kind));
+  const sum = (xs: { w: number }[]) => xs.reduce((a, x) => a + x.w, 0);
+  const ownSegs = (kinds: EdgeKind[]) =>
+    [...into]
+      .filter(([, x]) => kinds.includes(x.kind))
+      .map(([id, x]) => ({
+        color: own.get(id)!,
+        f: x.w / f.H,
+      }));
+  const plain = f.gH - f.gHGen;
+  const plainLeft = Math.max(0, plain - sum(mine(["gridIn"])));
+  const clean = plain > 0 ? (f.gHClean * plainLeft) / plain : 0;
+  const z = (w: number) => Math.max(0, w) / f.H;
+  return [
+    { color: COLORS.solar, f: z(f.sH - sum(mine(["solar"]))) },
+    ...ownSegs(["solar"]),
+    { color: COLORS.battOut, f: z(f.bH - sum(mine(["battOut"]))) },
+    ...ownSegs(["battOut"]),
+    { color: COLORS.generator, f: z(f.gHGen - sum(mine(["generator"]))) },
+    { color: COLORS.nonFossil, f: z(clean) },
+    { color: COLORS.gridIn, f: z(plainLeft - clean) },
+    ...ownSegs(["gridIn", "generator"]),
+  ];
+};
+
 export const edgeColor = (kind: EdgeKind, w = 0): string => {
   switch (kind) {
     case "solar":

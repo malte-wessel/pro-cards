@@ -20,6 +20,8 @@ import {
   bothFlows,
   edgeColor,
   fmtIn,
+  homeRing,
+  linkColor,
   shareOfMax,
   sourceColor,
   treeUnit,
@@ -1221,6 +1223,46 @@ describe("power flow numbers", () => {
     expect(edge(f, "g0", "c0.0")?.w).toBe(300);
     expect(edgeColor("home", -1500)).toBe(COLORS.solar);
     expect(edgeColor("home", 300)).toBe(COLORS.home);
+  });
+
+  it("draws a coloured source's links and its share of the home's ring in its colour", () => {
+    const cfg = base();
+    // the sun feeds the home, charges the battery and exports; the battery idles
+    const { f } = flowsOf(cfg, {
+      "sensor.home": "1000",
+      "sensor.solar": "3000",
+      "sensor.battery": "-1200",
+      "sensor.soc": "50",
+      "sensor.grid": "-800",
+    });
+    const own = new Map([["s0", "red"]]);
+    const color = (from: string, to: string) => linkColor(edge(f, from, to)!, own);
+    // every link out of it, whatever it feeds; the others keep their kind's colour
+    expect(color("s0", "home")).toBe("red");
+    expect(color("s0", "s1")).toBe("red");
+    expect(color("s0", "s2")).toBe("red");
+    expect(linkColor(edge(f, "s0", "s1")!, new Map())).toBe(COLORS.battIn);
+    expect(linkColor(edge(f, "s0", "s2")!, new Map())).toBe(COLORS.gridOut);
+    // the ring: its share in its colour, none left to the kind
+    const ring = (own: Map<string, string>) => homeRing(f, own).filter((x) => x.f > 0);
+    expect(ring(new Map())).toEqual([{ color: COLORS.solar, f: 1 }]);
+    expect(ring(own)).toEqual([{ color: "red", f: 1 }]);
+    // a grid of its own colour: its import, the rest of the grid's mix as before
+    const night = flowsOf(cfg, {
+      "sensor.home": "1000",
+      "sensor.solar": "0",
+      "sensor.battery": "400",
+      "sensor.soc": "50",
+      "sensor.grid": "600",
+    }).f;
+    expect(homeRing(night, new Map([["s2", "green"]])).filter((x) => x.f > 0)).toEqual([
+      { color: COLORS.battOut, f: 0.4 },
+      { color: "green", f: 0.6 },
+    ]);
+    expect(homeRing(night, new Map()).filter((x) => x.f > 0)).toEqual([
+      { color: COLORS.battOut, f: 0.4 },
+      { color: COLORS.gridIn, f: 0.6 },
+    ]);
   });
 
   it("names the state in order: offline, expensive, exporting, on battery, importing, balanced", () => {

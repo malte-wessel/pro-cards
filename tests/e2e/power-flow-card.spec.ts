@@ -323,6 +323,32 @@ test.describe("power flow card", () => {
     );
   });
 
+  test("a source's own colour draws its lines and its share of the home's ring", async ({
+    page,
+  }) => {
+    await mount(page, {
+      type: T,
+      sources: [{ ...SRC[0], color: "red" }, SRC[1], SRC[2]],
+      home: HOME,
+    });
+    // the sun covers the home, charges the battery and exports
+    await pin(page);
+    const c = card(page);
+    // its links: into the home, the battery and the grid (the first three, in the order written)
+    for (const i of [0, 1, 2]) {
+      await expect(link(c, i)).toHaveClass(/active/);
+      expect(await cssVar(link(c, i), "--pf-c")).toContain("--red-color");
+    }
+    // the home's ring: the sun's share, all of it
+    const arcs = await c
+      .locator(".pnode[data-node='home'] path.prog")
+      .evaluateAll((ps) =>
+        ps.filter((p) => p.getAttribute("d")).map((p) => (p as SVGPathElement).style.stroke),
+      );
+    expect(arcs).toHaveLength(1);
+    expect(arcs[0]).toContain("--red-color");
+  });
+
   test("home rules match watts whatever unit the home sensor reports", async ({ page }) => {
     // the demo solar sensor reports kW: as the home it reads 3.4 kW = 3400 W
     await mount(page, {

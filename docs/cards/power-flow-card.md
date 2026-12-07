@@ -161,6 +161,8 @@ On a grid source, `price` and the card's `expensive_above` add an **Expensive** 
 
 `rules` on the card match the home's power in watts: the first matching rule's `label` becomes a pill on the summary line, its `color` paints the home node and `tint_card: true` tints the card. A source or a consumer takes `rules` of its own on its sensor's value, for its node's colour and icon.
 
+A line is drawn in the colour of the energy it carries: Home Assistant's energy colours by kind (`--energy-solar-color`, `--energy-grid-consumption-color`, … in a theme), and the home's colour from the home to the consumers. A source with a `color` of its own, or a matching rule's, draws its lines in it, into the home, a battery or the grid, and its share of the home ring; a consumer's or a room's colour is its icon's.
+
 ::: live
 
 ```yaml
@@ -318,7 +320,7 @@ Home Assistant's card editor has the home, the sources and the consumers (each i
 | `generator`            | grid          | A generator's power: takes the grid's place while it is offline.                                                     |
 | `fossil`, `non_fossil` | grid          | The grid's fossil (or low-carbon) percentage: splits the grid's share of the home ring.                              |
 | `name`, `icon`         | all           | The node's name (default Solar, Battery, Grid) and icon.                                                             |
-| `color`                | all           | A fixed colour for the node, over the flow colour and the rules.                                                     |
+| `color`                | all           | A fixed colour for the node, over the flow colour and the rules; its lines and its share of the home ring take it.   |
 | `rules`                | all           | Colour and icon of the node by the sensor's value; the first match wins.                                             |
 | `secondary`            | all           | A line under the name. Template allowed.                                                                             |
 | `decimals`             | all           | Decimals of the node's value, 0 to 3.                                                                                |
