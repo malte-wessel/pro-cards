@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **A dashboard strategy (preview)**: `strategy: { type: custom:pro-cards }` builds a dashboard of your rooms from your areas and floors: people, occupied rooms, open windows and rooms heating in the header; per floor a poster for each room (its light, the temperature, its covers and heating, badges while it is occupied, a window is open or it heats) that opens the room's pop-up (light and scenes, shading, heating, its other devices). Its sections also go into a dashboard of your own: `custom:pro-cards-header` and `custom:pro-cards-rooms` with `floor: <floor id>`. Options: `rooms.<area id>` (`hidden`, `name`, `icon`, and the entity that plays a part: `light`, `climate`, `presence`, `temperature`), `labels` (`hide`, default `pro_cards_hide`, also on an area; `windows`). In English and German for now.
+
 ## 3.4.0 – Flow colours
 
 _Beta_

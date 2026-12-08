@@ -61,10 +61,40 @@ export interface HomeAssistant {
   // the entity registry the frontend keeps (narrowed to what the cards read): the device an entity
   // belongs to (the poster's kinds find their inputs among the device's other entities)
   entities?: Record<string, EntityRegistryEntry>;
-  // the device, area and floor registries (a name of parts reads their names)
-  devices?: Record<string, { name?: string | null; name_by_user?: string | null }>;
-  areas?: Record<string, { name?: string }>;
-  floors?: Record<string, { name?: string }>;
+  // the device, area and floor registries (a name of parts reads their names, the strategy the
+  // rooms, their floors and where an entity is)
+  devices?: Record<string, DeviceRegistryEntry>;
+  areas?: Record<string, AreaRegistryEntry>;
+  floors?: Record<string, FloorRegistryEntry>;
+}
+
+// a device's row in `hass.devices`: its area, and the device it is a part of (a power strip's
+// outlet, since 2026.12), whose area it takes unless it has one of its own
+export interface DeviceRegistryEntry {
+  name?: string | null;
+  name_by_user?: string | null;
+  area_id?: string | null;
+  parent_device_id?: string | null;
+}
+
+// an area's row in `hass.areas`, in the order the user arranged them; `temperature_entity_id` and
+// `humidity_entity_id` are the sensors the user chose for the room
+export interface AreaRegistryEntry {
+  area_id?: string;
+  name?: string;
+  floor_id?: string | null;
+  icon?: string | null;
+  labels?: string[];
+  temperature_entity_id?: string | null;
+  humidity_entity_id?: string | null;
+}
+
+// a floor's row in `hass.floors`, in the order the user arranged them
+export interface FloorRegistryEntry {
+  floor_id?: string;
+  name?: string;
+  level?: number | null;
+  icon?: string | null;
 }
 
 // an entity's row in `hass.entities`: `translation_key` is the integration's own name for it, the
@@ -77,6 +107,11 @@ export interface EntityRegistryEntry {
   // its own name (null: the integration's), and its area where it has one of its own
   name?: string | null;
   area_id?: string | null;
+  // the integration that made it, the user's labels, and `config` / `diagnostic` for the entities
+  // that are no part of what the device does
+  platform?: string;
+  labels?: string[];
+  entity_category?: string | null;
 }
 
 // the compact rows of `history/history_during_period` with minimal_response + no_attributes

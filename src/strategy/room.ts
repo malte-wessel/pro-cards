@@ -1,0 +1,274 @@
+// A room's cards: its poster (the room light with the temperature, its controls and what goes on
+// in the room as badges) and its pop-up (light and scenes, shading, heating, the rest). Every
+// state-dependent part is a rule, a visibility or a value of the cards that reads other entities
+// (no templates), so the config stays the same while the house lives.
+import type { CardConfigBase } from "../shared/ha.ts";
+import type { StrategyHass } from "../shared/strategy/index.ts";
+import type { Room } from "../shared/strategy/room.ts";
+import { st } from "./strings.ts";
+
+type Config = CardConfigBase;
+
+const heatingNow = (climate: string) => ({
+  condition: "state",
+  entity: climate,
+  attribute: "hvac_action",
+  state: "heating",
+});
+
+const isOn = (entity: string) => ({ condition: "state", entity, state: "on" });
+
+// any of the entities on
+const anyOn = (ids: string[]) =>
+  ids.length === 1 ? [isOn(ids[0])] : [{ condition: "or", conditions: ids.map(isOn) }];
+
+const WINDOW_ICON: Record<string, string> = {
+  door: "mdi:door-open",
+  window: "mdi:window-open-variant",
+  opening: "mdi:window-open-variant",
+};
+
+// the unit of the room's temperature
+const unitOf = (hass: StrategyHass, room: Room) => {
+  const t = room.temperature;
+  if (!t) return undefined;
+  const attrs = hass.states[t.entity]?.attributes ?? {};
+  return String(
+    (t.attribute ? attrs.temperature_unit : attrs.unit_of_measurement) ??
+      hass.config.unit_system?.temperature ??
+      "°C",
+  );
+};
+
+// the room's badges, on its poster and its pop-up's header
+export const roomBadges = (hass: StrategyHass, room: Room): Config[] => {
+  const badges: Config[] = [];
+  if (room.presence.length)
+    badges.push({
+      entity: room.presence[0],
+      value: st(hass, "occupied"),
+      icon: "mdi:account",
+      color: "amber",
+      style: "soft",
+      visibility: anyOn(room.presence),
+    });
+  for (const w of room.windows) {
+    const icon =
+      WINDOW_ICON[String(hass.states[w]?.attributes?.device_class)] ?? WINDOW_ICON.window;
+    const open = { entity: w, icon, style: "soft" };
+    if (!room.climate) {
+      badges.push({ ...open, value: st(hass, "open"), color: "blue", visibility: [isOn(w)] });
+      continue;
+    }
+    const heating = heatingNow(room.climate);
+    badges.push({
+      ...open,
+      value: st(hass, "open"),
+      color: "blue",
+      visibility: [
+        { condition: "and", conditions: [isOn(w), { condition: "not", conditions: [heating] }] },
+      ],
+    });
+    badges.push({
+      ...open,
+      value: st(hass, "open_heating"),
+      color: "red",
+      visibility: [{ condition: "and", conditions: [isOn(w), heating] }],
+    });
+  }
+  if (room.climate) {
+    const step = Number(hass.states[room.climate]?.attributes?.target_temp_step ?? 0.5);
+    badges.push({
+      entity: room.climate,
+      attribute: "temperature",
+      unit: String(
+        hass.states[room.climate]?.attributes?.temperature_unit ??
+          hass.config.unit_system?.temperature ??
+          "°C",
+      ),
+      decimals: step < 1 ? 1 : 0,
+      icon: room.heatingPower ? { name: "mdi:radiator", ring: room.heatingPower } : "mdi:radiator",
+      color: "deep-orange",
+      style: "soft",
+      visibility: [heatingNow(room.climate)],
+    });
+  }
+  return badges;
+};
+
+const open = (room: Room) => ({ action: "navigate", navigation_path: `#${room.area.id}` });
+
+export const roomPoster = (hass: StrategyHass, room: Room): Config => {
+  const entity =
+    room.light ??
+    room.climate ??
+    (room.temperature && !room.temperature.attribute ? room.temperature.entity : undefined);
+  const options: Config[] = [];
+  if (room.light) options.push({ entity: room.light });
+  // several lights and no group: one button for them, lit while any is on, opening the pop-up
+  // (no action switches lights of mixed states together the way a group does)
+  else if (room.lights.length > 1)
+    options.push({
+      icon: "mdi:lightbulb-group",
+      value: { count: room.lights },
+      show_value: false,
+      rules: [{ above: 1, color: "amber", active: true }],
+      tap_action: open(room),
+    });
+  for (const cover of room.covers)
+    options.push({ entity: cover, tap_action: { action: "more-info" } });
+  if (room.climate && entity !== room.climate)
+    options.push({
+      entity: room.climate,
+      icon: "mdi:radiator",
+      show_value: false,
+      rules: [
+        { attribute: "hvac_action", state: "idle", icon: "mdi:radiator-disabled" },
+        { attribute: "hvac_action", state: "off", icon: "mdi:radiator-off" },
+      ],
+    });
+  const t = room.temperature;
+  // the temperature as the poster's value, where the poster's own entity is not the thermometer
+  const value =
+    t && t.entity !== entity
+      ? t.attribute
+        ? { entity: t.entity, attribute: t.attribute }
+        : { entity: t.entity }
+      : undefined;
+  return {
+    type: "custom:poster-card-pro",
+    ...(entity && { entity }),
+    name: room.name,
+    icon: room.icon,
+    ...(value && { value, unit: unitOf(hass, room), decimals: 1 }),
+    ...(!t && { show_value: false }),
+    status: false,
+    control: options.length
+      ? { type: "buttons", position: "block", variant: "tinted", options }
+      : false,
+    badges: roomBadges(hass, room),
+    tap_action: open(room),
+  };
+};
+
+const heading = (title: string, icon: string): Config => ({
+  type: "custom:heading-card-pro",
+  style: "subtitle",
+  title,
+  icon,
+  grid_options: { columns: "full" },
+});
+
+const layout = (columns: number, cards: Config[]): Config => ({
+  type: "custom:layout-card-pro",
+  columns,
+  grid_options: { columns: "full" },
+  cards,
+});
+
+const tile = (config: Config): Config => ({ type: "custom:tile-card-pro", ...config });
+
+const action = (service: string, target: Record<string, unknown>) => ({
+  action: "perform-action",
+  perform_action: service,
+  target,
+});
+
+export const roomPopup = (hass: StrategyHass, room: Room): Config => {
+  const cards: Config[] = [];
+
+  // light: the room light with its slider, the other lights, the scenes
+  const light: Config[] = [];
+  if (room.light)
+    light.push(
+      tile({
+        entity: room.light,
+        control: { type: "slider", position: "block" },
+        view_layout: { span: "full" },
+      }),
+    );
+  for (const id of room.lights) light.push(tile({ entity: id }));
+  if (!room.light && room.lights.length > 1)
+    light.push(
+      tile({
+        name: st(hass, "all_off"),
+        icon: "mdi:lightbulb-group-off",
+        tap_action: action("light.turn_off", { area_id: room.area.id }),
+      }),
+    );
+  for (const scene of room.scenes) {
+    const option = room.sceneOptions[scene];
+    light.push(
+      tile({
+        entity: scene,
+        control: false,
+        status: false,
+        secondary: false,
+        show_value: false,
+        ...(option &&
+          room.activeScene && {
+            rules: [{ entity: room.activeScene, state: option, color: "amber", tint_card: true }],
+          }),
+        tap_action: action("scene.turn_on", { entity_id: scene }),
+      }),
+    );
+  }
+  if (light.length) cards.push(heading(st(hass, "light"), "mdi:lightbulb-group"), layout(3, light));
+
+  // shading: each cover, and all of them at once
+  if (room.covers.length) {
+    const covers = room.covers.map((id) => tile({ entity: id }));
+    if (room.covers.length > 1) {
+      const target = { entity_id: room.covers };
+      covers.push(
+        tile({
+          name: st(hass, "all_shades"),
+          icon: "mdi:window-shutter",
+          control: {
+            type: "buttons",
+            options: [
+              { icon: "mdi:arrow-up", tap_action: action("cover.open_cover", target) },
+              { icon: "mdi:stop", tap_action: action("cover.stop_cover", target) },
+              { icon: "mdi:arrow-down", tap_action: action("cover.close_cover", target) },
+            ],
+          },
+          view_layout: { span: "full" },
+        }),
+      );
+    }
+    // one a line: a cover's buttons leave no room for a name beside another cover
+    cards.push(heading(st(hass, "shading"), "mdi:window-shutter"), layout(1, covers));
+  }
+
+  // heating: the climate with its target
+  if (room.climate) {
+    const step = Number(hass.states[room.climate]?.attributes?.target_temp_step ?? 0.5);
+    cards.push(
+      heading(st(hass, "heating"), "mdi:radiator"),
+      layout(1, [
+        tile({
+          entity: room.climate,
+          control: { type: "stepper", attribute: "temperature", step },
+        }),
+      ]),
+    );
+  }
+
+  // the room's other devices
+  if (room.others.length)
+    cards.push(heading(st(hass, "more"), "mdi:dots-horizontal"), {
+      type: "custom:tile-group-card-pro",
+      layout: "list",
+      tiles: room.others,
+      grid_options: { columns: "full" },
+    });
+
+  return {
+    type: "custom:popup-card-pro",
+    hash: room.area.id,
+    title: room.name,
+    icon: room.icon,
+    badges: roomBadges(hass, room),
+    cards,
+  };
+};

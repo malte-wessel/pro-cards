@@ -1,0 +1,256 @@
+// A room (pure): which of an area's entities plays which part. Read from the registries and from
+// the attributes that describe what an entity is (device class, group members, a select's
+// options), never from its state, so the cards built from it stay the same while the house lives.
+// A pin in the options wins over every rule; what the rules picked is said once in the console,
+// with the pin that chooses another.
+import { domainOf } from "../color.ts";
+import type { HassEntity } from "../ha.ts";
+import { deviceSiblings, findInput, logOnce } from "../kinds/discover.ts";
+import { filterGroupsWithListedMembers, isGroup, membersOf } from "./groups.ts";
+import { areaOfEntity, type AreaInfo, type HomeIndex } from "./index.ts";
+
+export interface Room {
+  area: AreaInfo;
+  name: string;
+  icon: string;
+  // the light that stands for the room (a Hue room, a light group), else its only light
+  light: string | null;
+  // the other lights: not part of the room light (all of them where the room has none)
+  lights: string[];
+  scenes: string[];
+  // the select that says which scene runs (Hue), and the scene each of its options stands for
+  activeScene: string | null;
+  sceneOptions: Record<string, string>;
+  covers: string[];
+  climate: string | null;
+  // how hard the heating works (0–100 %), for the ring around its icon
+  heatingPower: string | null;
+  // the sensors that say someone is in the room (any of them on)
+  presence: string[];
+  windows: string[];
+  // the room's temperature: a sensor, or the climate's reading
+  temperature: { entity: string; attribute?: string } | null;
+  // the room's other devices to control
+  others: string[];
+}
+
+const COVER_CLASSES = new Set(["awning", "blind", "curtain", "shade", "shutter", "window"]);
+const WINDOW_CLASSES = new Set(["window", "door", "opening"]);
+const PRESENCE_CLASSES = new Set(["occupancy", "presence"]);
+const OTHER_DOMAINS = new Set([
+  "switch",
+  "fan",
+  "media_player",
+  "vacuum",
+  "lock",
+  "valve",
+  "humidifier",
+]);
+// the thermostats that wrap others (their own climate stands for the room)
+const WRAPPERS = new Set([
+  "better_thermostat",
+  "versatile_thermostat",
+  "generic_thermostat",
+  "dual_smart_thermostat",
+]);
+// integrations whose climate is a room's, not a valve's
+const ROOM_PLATFORMS = new Set(["tado", "homematicip_cloud", "netatmo", "bosch_shc"]);
+// an appliance's door is no opening of the room
+const APPLIANCE_DOOR = /refrigerator|freezer|fridge|cooler/;
+const HEATING_POWER = /heating_power|^heating$|pi_heating_demand|valve_position/;
+
+const DEFAULT_ICON = "mdi:texture-box";
+
+export const roomOf = (index: HomeIndex, area: AreaInfo): Room => {
+  const { hass } = index;
+  const pins = index.options.rooms[area.id] ?? {};
+  const ids = index.inArea.get(area.id) ?? [];
+  const st = (id: string): HassEntity | undefined => hass.states[id];
+  const dc = (id: string) => st(id)?.attributes?.device_class as string | undefined;
+  const entry = (id: string) => hass.entities?.[id];
+  const of = (domain: string) => ids.filter((id) => domainOf(id) === domain);
+  const said: string[] = [];
+  const pick = <T>(part: string, pinned: T | false | undefined, found: () => T | null) => {
+    if (pinned === false) return null;
+    if (pinned !== undefined) return pinned;
+    const v = found();
+    if (v !== null && (!Array.isArray(v) || v.length)) said.push(`${part} ${String(v)}`);
+    return v;
+  };
+
+  // ----- light: the group that stands for the room. A group in the area, or one in no area whose
+  // members are mostly in the room (a Zigbee group or a light group helper nobody placed, often
+  // with its bulbs hidden); of those the one that covers most of the room's lights, one in the
+  // area before one outside it, a Hue room before a Hue zone. Without a group, the only light.
+  const allLights = of("light");
+  const placed = allLights.filter((id) => isGroup(st(id)));
+  const bulbs = allLights.filter((id) => !placed.includes(id));
+  // the members in this room (by the registry: a hidden bulb counts)
+  const covered = (g: string) =>
+    (membersOf(st(g)) ?? []).filter((m) => areaOfEntity(hass, m) === area.id);
+  const unplaced = index.noArea.filter((id) => {
+    if (domainOf(id) !== "light" || !isGroup(st(id))) return false;
+    const members = membersOf(st(id)) ?? [];
+    return members.length > 0 && covered(id).length * 2 > members.length;
+  });
+  const groups = [...placed, ...unplaced];
+  const light = pick("light", pins.light, () => {
+    if (groups.length) {
+      const score = (g: string) =>
+        covered(g).length * 4 +
+        (placed.includes(g) ? 2 : 0) +
+        (st(g)?.attributes?.hue_type === "room" ? 1 : 0);
+      return [...groups].sort((a, b) => score(b) - score(a))[0];
+    }
+    return bulbs.length === 1 ? bulbs[0] : null;
+  });
+  if (!light && pins.light === undefined && bulbs.length > 1)
+    logOnce(
+      `pro-cards strategy: ${area.name} has ${bulbs.length} lights and no light group: a light group in this area (Settings → Devices & services → Helpers → Group → Light group) becomes its room light, or pin rooms.${area.id}.light`,
+    );
+  // every light once: the room light, then the ones it does not stand for
+  const lights = filterGroupsWithListedMembers(
+    [...(light ? [light] : []), ...allLights.filter((id) => id !== light)],
+    hass.states,
+  )
+    .filter((id) => id !== light)
+    .filter((id) => !light || !(membersOf(st(light)) ?? []).includes(id));
+
+  // ----- scenes, and the select that says which of them runs (on the room light's device)
+  const nameOf = (id: string) => String(entry(id)?.name ?? st(id)?.attributes?.friendly_name ?? id);
+  const scenes = of("scene").sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const activeScene = light
+    ? findInput(hass, deviceSiblings(hass, light), {
+        domains: ["select"],
+        translationKey: /^active_scene$/,
+        needsKey: true,
+      })
+    : null;
+  const sceneOptions: Record<string, string> = {};
+  if (activeScene) {
+    const options = (st(activeScene)?.attributes?.options ?? []) as string[];
+    for (const scene of scenes) {
+      const friendly = String(st(scene)?.attributes?.friendly_name ?? "");
+      const option = options.find(
+        (o) => o === nameOf(scene) || o === friendly || friendly.endsWith(` ${o}`),
+      );
+      if (option) sceneOptions[scene] = option;
+    }
+  }
+
+  // ----- covers that shade the room (not a door, a gate or a garage)
+  const covers = filterGroupsWithListedMembers(
+    of("cover").filter((id) => !dc(id) || COVER_CLASSES.has(dc(id) as string)),
+    hass.states,
+  );
+
+  // ----- climate: a wrapper, else a room's own, else the first; never one another wraps
+  const wrapped = new Set(
+    of("climate").flatMap((id) => (st(id)?.attributes?.underlying_entities as string[]) ?? []),
+  );
+  const climates = of("climate").filter((id) => !wrapped.has(id));
+  const rank = (id: string) => {
+    const e = entry(id);
+    if (e?.platform && WRAPPERS.has(e.platform)) return 0;
+    if (
+      (e?.platform && ROOM_PLATFORMS.has(e.platform)) ||
+      /room|zone/.test(e?.translation_key ?? "")
+    )
+      return 1;
+    return 2;
+  };
+  const climate = pick("climate", pins.climate, () =>
+    climates.length ? [...climates].sort((a, b) => rank(a) - rank(b))[0] : null,
+  );
+  const heatingPower = climate
+    ? (of("sensor").find((id) => HEATING_POWER.test(entry(id)?.translation_key ?? "")) ?? null)
+    : null;
+
+  // ----- presence: a group of sensors, else occupancy or presence, else motion
+  const sensors = of("binary_sensor").filter((id) => {
+    const device = entry(id)?.device_id;
+    return !device || !index.tracked.has(device);
+  });
+  const presence =
+    pick("presence", pins.presence, () => {
+      const occupied = sensors.filter((id) => PRESENCE_CLASSES.has(dc(id) ?? ""));
+      const grouped = occupied.filter((id) => entry(id)?.platform === "group");
+      if (grouped.length) return grouped;
+      if (occupied.length) return occupied;
+      return sensors.filter((id) => dc(id) === "motion");
+    }) ?? [];
+
+  // ----- windows and doors of the room (a label picks them where the user set one)
+  const windowLabel = index.options.labels.windows;
+  const windows = sensors.filter(
+    (id) =>
+      WINDOW_CLASSES.has(dc(id) ?? "") &&
+      !APPLIANCE_DOOR.test(entry(id)?.translation_key ?? "") &&
+      (!windowLabel || (entry(id)?.labels ?? []).includes(windowLabel)),
+  );
+
+  // ----- temperature: the pin, the area's own sensor, the climate's reading
+  const temperature =
+    pins.temperature === false
+      ? null
+      : pins.temperature
+        ? domainOf(pins.temperature) === "climate"
+          ? { entity: pins.temperature, attribute: "current_temperature" }
+          : { entity: pins.temperature }
+        : area.temperature
+          ? { entity: area.temperature }
+          : climate
+            ? { entity: climate, attribute: "current_temperature" }
+            : null;
+
+  // ----- the room's other devices
+  const used = new Set([...(light ? [light] : []), ...lights, ...covers]);
+  const others = filterGroupsWithListedMembers(
+    ids.filter((id) => OTHER_DOMAINS.has(domainOf(id)) && !used.has(id)),
+    hass.states,
+  );
+
+  if (said.length)
+    logOnce(
+      `pro-cards strategy: ${area.name} – ${said.join(", ")} (pin rooms.${area.id}.<part> to choose another)`,
+    );
+  return {
+    area,
+    name: pins.name ?? area.name,
+    icon: pins.icon ?? area.icon ?? DEFAULT_ICON,
+    light,
+    lights,
+    scenes,
+    activeScene,
+    sceneOptions,
+    covers,
+    climate,
+    heatingPower,
+    presence,
+    windows,
+    temperature,
+    others,
+  };
+};
+
+// whether an area is left out: by the section's options, or by the hide label on the area itself
+// (which every section reads, the header too)
+export const isHidden = (index: HomeIndex, area: AreaInfo) =>
+  !!index.options.rooms[area.id]?.hidden || area.labels.includes(index.options.labels.hide);
+
+// whether an area makes a room on the dashboard: something to switch, to heat or to watch
+export const isRoom = (room: Room) =>
+  !!(
+    room.light ||
+    room.lights.length ||
+    room.climate ||
+    room.covers.length ||
+    room.presence.length
+  );
+
+// the rooms of the house, in the order of the areas
+export const roomsOf = (index: HomeIndex): Room[] =>
+  index.areas
+    .filter((area) => !isHidden(index, area))
+    .map((area) => roomOf(index, area))
+    .filter(isRoom);
