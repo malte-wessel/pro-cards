@@ -1,4 +1,6 @@
 // Pro Cards – bundle entry. Each card registers its own custom element(s) on import.
+// the strategies first: Home Assistant waits only 5 s for a strategy's element
+import "./strategy/index.ts";
 import "./poster-card.ts";
 import "./tile-card.ts";
 import "./tile-group-card.ts";

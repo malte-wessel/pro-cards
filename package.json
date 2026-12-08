@@ -34,6 +34,7 @@
     "ha": "sh scripts/ha.sh",
     "ha:stop": "sh scripts/ha.sh stop",
     "ha:reset": "sh scripts/ha.sh reset",
+    "ha:deploy": "npm run build && node scripts/ha-deploy.mjs",
     "test:all": "npm run test:unit && npm run test:e2e && npm run test:visual",
     "check": "npm run build && node scripts/parallel.mjs format:check lint typecheck test:unit docs:build && npm run test:e2e && npm run test:docs",
     "check:docs": "npm run docs:build && npm run test:docs",
