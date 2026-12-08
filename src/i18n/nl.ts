@@ -987,6 +987,7 @@ const nl: Translation = {
   "editor.cards.snap.free": "Vrij",
   "editor.cards.height.equal": "Gelijk",
   "editor.cards.height.auto": "Elk zijn eigen",
+  "editor.cards.height.rows": "Minstens hun rijen",
   "editor.cards.indicator.dots": "Stippen",
   "editor.cards.indicator.none": "Geen",
   "editor.cards.help.columns":

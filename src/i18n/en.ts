@@ -981,6 +981,7 @@ const en = {
   "editor.cards.snap.free": "Free",
   "editor.cards.height.equal": "Equal",
   "editor.cards.height.auto": "Each its own",
+  "editor.cards.height.rows": "At least their rows",
   "editor.cards.indicator.dots": "Dots",
   "editor.cards.indicator.none": "None",
   "editor.cards.help.columns":

@@ -520,6 +520,7 @@ describe("the layout's and the swipe card's options form", () => {
     expect(opts(swipeSchema(hass), "height").map((o) => o.label)).toEqual([
       "Equal",
       "Each its own",
+      "At least their rows",
     ]);
     const de = { ...hass, locale: { ...hass.locale, language: "de" }, language: "de" };
     expect(opts(layoutSchema(de, {}), "layout").map((o) => o.label)).not.toEqual([

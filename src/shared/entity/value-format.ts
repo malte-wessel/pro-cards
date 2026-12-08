@@ -41,7 +41,7 @@ export const formatValue = (ctx: RenderCtx, ent: EntityItem, m: EntityModel): Fm
     return Number.isNaN(t) ? null : word(wrap(fmtRelative(ctx.hass, t, ctx.now)));
   }
   if (model.num === null) return null;
-  const unit = unitOf(ent, m.st);
+  const unit = unitOf(ent, m.st, ctx.hass?.states);
   if (f === "power") {
     const s = fmtPowerAuto(ctx.hass, model.num, unit, ent.decimals);
     if (s === null) return null;

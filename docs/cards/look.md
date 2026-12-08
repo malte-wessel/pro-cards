@@ -67,6 +67,47 @@ Both cards show a name and a value. The tile puts the value on the line under th
 
 :::
 
+## Values of other entities
+
+`value` also reads other entities, without a template:
+
+- `value: { entity: climate.kitchen, attribute: current_temperature }` shows another entity's state, or one of its attributes, with that entity's unit.
+- `value: { count: [ … ] }` shows how many of the listed entities are on, as Home Assistant counts it: a light on, a window or a cover open, a thermostat not off. With `state` it counts those in that state, and with `attribute` too, those whose attribute has it: `{ count: [ … ], attribute: hvac_action, state: heating }`. An unavailable entity counts for nothing.
+
+A card with such a value needs no `entity` of its own. Its rules read the number, as any value.
+
+::: live
+
+```yaml
+- type: custom:tile-card-pro
+  name: Windows
+  icon: mdi:window-open-variant
+  value:
+    count:
+      - binary_sensor.window_kitchen
+      - binary_sensor.window_bedroom
+      - binary_sensor.window_office
+      - binary_sensor.window_bathroom
+  suffix: " open"
+  rules:
+    - { above: 1, color: amber }
+    - { below: 1, color: green, icon: mdi:window-closed-variant }
+  grid_options: { columns: 6 }
+- type: custom:poster-card-pro
+  name: Rooms
+  icon: mdi:radiator
+  value:
+    count: [climate.living_room, climate.kitchen, climate.bedroom, climate.office]
+    attribute: hvac_action
+    state: heating
+  suffix: " heating"
+  rules:
+    - { above: 1, color: deep-orange }
+  grid_options: { columns: 6 }
+```
+
+:::
+
 ## Colour
 
 The card's colour paints its icon, its visual and its status. It comes from the first of these that has one:
@@ -85,6 +126,7 @@ The card's colour paints its icon, its visual and its status. It comes from the 
 - `state` matches the value or the entity's state. Quote `"on"` and `"off"`.
 - `below` matches a value under the number, `above` a value at or over it.
 - `attribute` makes the rule read that attribute of the entity in place of the value: `{ attribute: hvac_action, state: heating, … }` on a thermostat that shows its temperature. It reads the entity as it is now, so a plot's past values never match it.
+- `entity` makes the rule read another entity in place of the card's own: its state, or with `attribute` one of its attributes. `{ entity: binary_sensor.window_kitchen, state: "on", … }` on the kitchen's thermostat. It also reads that entity as it is now, and matches nothing while the entity does not exist.
 
 A matching rule can set:
 
@@ -131,6 +173,20 @@ type: custom:tile-card-pro
 entity: climate.living_room
 rules:
   - { attribute: hvac_action, state: heating, color: red, status: Warming up }
+grid_options: { columns: 6 }
+```
+
+:::
+
+And this one says when the room's window is open, which the thermostat itself does not know:
+
+::: live
+
+```yaml
+type: custom:tile-card-pro
+entity: climate.kitchen
+rules:
+  - { entity: binary_sensor.window_kitchen, state: "on", color: blue, icon: mdi:window-open-variant, status: Window open }
 grid_options: { columns: 6 }
 ```
 
@@ -394,7 +450,7 @@ A card needs no entity: templates fill it. This one counts the lights that are o
 | Key            | Default                              | What it does                                                                                                                                                                    |
 | -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`         | the friendly name                    | The name. Text or template.                                                                                                                                                     |
-| `value`        | the state, or the kind's value       | The value. Text or template.                                                                                                                                                    |
+| `value`        | the state, or the kind's value       | The value. Text or template, another entity's (`{ entity, attribute }`) or a count (`{ count: [ … ], attribute, state }`).                                                      |
 | `attribute`    | –                                    | Shows this attribute of the entity in place of its state.                                                                                                                       |
 | `unit`         | the entity's unit                    | The unit after a number.                                                                                                                                                        |
 | `decimals`     | Home Assistant's                     | Decimal places of a number, `0` to `3`.                                                                                                                                         |
@@ -418,6 +474,7 @@ A card needs no entity: templates fill it. This one counts the lights that are o
 | `below`     | Matches a value under this number.                                                                                   |
 | `above`     | Matches a value at or over this number.                                                                              |
 | `attribute` | Reads this attribute of the entity in place of the value (the entity of now, never a plot's past values).            |
+| `entity`    | Reads this entity in place of the card's own: its state, or its `attribute` (the entity of now).                     |
 | `color`     | The card's colour while the rule matches. Wins over `color`.                                                         |
 | `icon`      | An icon's name, or the icon place's thing or options (no actions). Wins over `icon`.                                 |
 | `visual`    | The visual place's thing or options, or `false`. No `hours`, `bucket`, `smoothing`, `min`, `max`, or a plot's `src`. |

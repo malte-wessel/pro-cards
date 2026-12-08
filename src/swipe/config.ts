@@ -10,7 +10,9 @@ import type { CardConfigBase } from "../shared/ha.ts";
 
 export const CARD_TYPE = "swipe-card-pro";
 export const SNAPS = ["start", "center", "free"] as const;
-export const HEIGHTS = ["equal", "auto"] as const;
+// equal: as tall as the tallest; auto: each its own; rows: as tall as the tallest and each at least
+// the rows its grid options ask for, as in a section
+export const HEIGHTS = ["equal", "auto", "rows"] as const;
 export const INDICATORS = ["dots", "none"] as const;
 export const MAX_PER_PAGE = 12;
 

@@ -241,8 +241,20 @@ export abstract class EntityCardBase extends HTMLElement {
       [e.entity, ...(e.control?.buttons ?? []).map((b) => b.entity)].filter(
         (id): id is string => !!id,
       );
+    // (the entities a value or a rule reads besides the item's own: a count, another entity's
+    // state, a rule's `entity`; a button's too)
+    const othersOf = (e: EntityItem): string[] => [
+      ...(e.valueSrc.kind === "entity"
+        ? [e.valueSrc.entity]
+        : e.valueSrc.kind === "count"
+          ? e.valueSrc.ids
+          : []),
+      ...e.rules.flatMap((r) => (r.entity ? [r.entity] : [])),
+    ];
     const readsOf = (e: EntityItem) => [
       ...idsOf(e),
+      ...othersOf(e),
+      ...(e.control?.buttons ?? []).flatMap((b) => (b.item ? othersOf(b.item) : [])),
       // (the entity a ring around its icon reads)
       ...(e.ringSrc ? [e.ringSrc.entity] : []),
       ...(e.pill ? [e.pill.icon, ...e.pill.ruleIcons.values()] : []).flatMap((i) =>

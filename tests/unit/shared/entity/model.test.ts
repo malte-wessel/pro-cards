@@ -330,4 +330,20 @@ describe("names and units of items built by a card", () => {
     expect(unitOf(fixed, undefined)).toBe("%");
     expect(unitOf(wind, undefined)).toBe("");
   });
+  it("takes the unit of the other entity a value reads", () => {
+    const states = {
+      "sensor.power": { attributes: { unit_of_measurement: "W" } },
+      "climate.a": { attributes: { temperature_unit: "°C", wind_speed_unit: "km/h" } },
+    } as unknown as HomeAssistant["states"];
+    const of = (value: unknown, unit?: string) =>
+      unitOf(normalizeEntity({ value, unit } as RawEntity, nctx, "a"), undefined, states);
+    expect(of({ entity: "sensor.power" })).toBe("W");
+    expect(of({ entity: "climate.a", attribute: "current_temperature" })).toBe("°C");
+    expect(of({ entity: "climate.a", attribute: "wind_speed" })).toBe("km/h");
+    expect(of({ entity: "climate.a", attribute: "hvac_action" })).toBe("");
+    expect(of({ entity: "sensor.gone" })).toBe("");
+    // the card's own unit wins; a count has none
+    expect(of({ entity: "sensor.power" }, "kW")).toBe("kW");
+    expect(of({ count: ["light.a"] })).toBe("");
+  });
 });

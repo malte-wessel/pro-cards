@@ -983,6 +983,7 @@ const nb: Translation = {
   "editor.cards.snap.free": "Fri",
   "editor.cards.height.equal": "Lik",
   "editor.cards.height.auto": "Hver sin",
+  "editor.cards.height.rows": "Minst radene sine",
   "editor.cards.indicator.dots": "Prikker",
   "editor.cards.indicator.none": "Ingen",
   "editor.cards.help.columns":

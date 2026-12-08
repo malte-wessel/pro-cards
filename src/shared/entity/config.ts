@@ -84,6 +84,9 @@ export interface RawRule {
   // it fills the button
   attribute?: unknown;
   active?: unknown;
+  // the v3 cards: the entity the rule reads in place of the card's own (its state, or its
+  // `attribute`)
+  entity?: unknown;
 }
 export interface RawEntity extends RawItemOptions, RawActionDefaults {
   entity?: string | null;
@@ -152,7 +155,11 @@ export type ValueSrc =
   | { kind: "state" }
   | { kind: "text"; text: string }
   | { kind: "template"; template: string }
-  | { kind: "attribute"; key: string };
+  | { kind: "attribute"; key: string }
+  // another entity's state, or one of its attributes (`value: { entity, attribute }`)
+  | { kind: "entity"; entity: string; key: string | null }
+  // how many of the entities are on, or in `state` (of their `key`) (`value: { count: [ … ] }`)
+  | { kind: "count"; ids: string[]; key: string | null; state: string | null };
 export interface Rule {
   state: string | null;
   below: number | null;
@@ -166,6 +173,9 @@ export interface Rule {
   // the attribute it reads in place of the shown value (the v3 cards: a thermostat's hvac_action
   // beside its temperature); it matches the entity of now only, never a past bucket
   attribute?: string | null;
+  // the entity it reads in place of the card's own (a scene button lit by the select that says
+  // which scene runs); like `attribute`, it matches the entity of now only
+  entity?: string | null;
   // a button's: filled while it matches (true) or kept grey (false); null: the button's own
   active?: boolean | null;
   // a card's own rule (the poster's predefined ones): its label is ours, translated at render time
@@ -385,9 +395,35 @@ export function normalizeVerticalAlign(
 export const clampColumns = (v: unknown, fallback: number) =>
   Math.max(1, Math.min(4, Math.round(numOrNull(v) ?? fallback)));
 
-// `value` is plain text or a template; null when not set
-export const normalizeValue = (v: unknown): ValueSrc | null => {
+// `value` is plain text or a template, another entity's state or attribute (`{ entity,
+// attribute }`), or how many entities are on (`{ count: [ … ], attribute, state }`); null when
+// not set
+export const normalizeValue = (v: unknown, where = "value"): ValueSrc | null => {
   if (v === undefined || v === null) return null;
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    const key = o.attribute === undefined || o.attribute === null ? null : o.attribute;
+    if (key !== null && (typeof key !== "string" || !key))
+      throw new Error(`${where}.attribute is the name of one of the entity's attributes`);
+    const keys = (allowed: string[]) => {
+      const other = Object.keys(o).find((k) => !allowed.includes(k));
+      if (other) throw new Error(`${where} takes ${allowed.join(", ")}, not ${other}`);
+    };
+    if (Array.isArray(o.count)) {
+      keys(["count", "attribute", "state"]);
+      if (!o.count.length || !o.count.every((id) => typeof id === "string" && id.includes(".")))
+        throw new Error(`${where}.count is a list of entity ids`);
+      const state = o.state === undefined || o.state === null ? null : String(o.state);
+      return { kind: "count", ids: o.count as string[], key, state };
+    }
+    if (typeof o.entity === "string" && o.entity.includes(".")) {
+      keys(["entity", "attribute"]);
+      return { kind: "entity", entity: o.entity, key };
+    }
+    throw new Error(
+      `${where} is a text, a template, { entity, attribute } or { count: [entity ids], state }`,
+    );
+  }
   const s = String(v);
   return isTemplate(s) ? { kind: "template", template: s } : { kind: "text", text: s };
 };
@@ -475,6 +511,7 @@ export const normalizeRules = (list: unknown): Rule[] => {
       style: oneOf(BADGE_STYLES, x.style) ? x.style : null,
       pulse: !!x.pulse,
       attribute: typeof x.attribute === "string" && x.attribute ? x.attribute : null,
+      entity: typeof x.entity === "string" && x.entity.includes(".") ? x.entity : null,
       active: typeof x.active === "boolean" ? x.active : null,
       src: x as Readonly<Record<string, unknown>>,
     }))
@@ -523,7 +560,7 @@ export const normalizeEntity = (
     if (o.value !== undefined)
       console.warn(`${ctx.type}: ${label} sets both 'attribute' and 'value'; using the attribute`);
     valueSrc = { kind: "attribute", key: String(o.attribute) };
-  } else valueSrc = normalizeValue(o.value) ?? { kind: "state" };
+  } else valueSrc = normalizeValue(o.value, `${ctx.type}: ${label}.value`) ?? { kind: "state" };
   const control = normalizeControl(o, ctx, label);
   if (control?.kind === "buttons") {
     const ids = buttonIdsFrom(o.control_options, o.entity || null, ctx, label);
@@ -545,7 +582,8 @@ export const normalizeEntity = (
   const onlyButtons = !o.entity && valueSrc.kind === "state" && !!control?.buttons;
   // a row of custom buttons needs nothing else: a name and the buttons
   if (onlyButtons && place.buttons) valueSrc = { kind: "text", text: "" };
-  if (!o.entity && valueSrc.kind !== "template" && valueSrc.kind !== "text") {
+  // (a value of other entities needs none of its own)
+  if (!o.entity && (valueSrc.kind === "state" || valueSrc.kind === "attribute")) {
     const where = onlyButtons && !place.buttons && place.name;
     throw new Error(
       `${ctx.type}: ${label} needs 'entity' or 'value'${where ? ` (buttons are not drawn in ${where})` : ""}`,

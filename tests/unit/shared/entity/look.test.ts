@@ -5,10 +5,11 @@ import {
   type RawEntity,
   type Rule,
 } from "../../../../src/shared/entity/config.ts";
-import type { HassEntity, HomeAssistant } from "../../../../src/shared/ha.ts";
+import type { HassEntities, HassEntity, HomeAssistant } from "../../../../src/shared/ha.ts";
 import type { ValueModel } from "../../../../src/shared/entity/look.ts";
 import {
   asText,
+  countOf,
   matchRule,
   membersOf,
   pictureOf,
@@ -188,6 +189,131 @@ describe("a rule's own attribute", () => {
     const look = resolveLook(e, shown, heat, tpl);
     expect(look.icon).toBe("mdi:fire");
     expect(look.color).toBe("red");
+  });
+});
+
+describe("a rule's own entity", () => {
+  const scene = st("Bright", { options: ["Bright", "Relax"], brightness: 80 }, "select.scene");
+  const states = { "select.scene": scene } as HassEntities;
+  const own = st("on", {}, "light.a");
+  const shown = txt("on");
+  it("reads that entity's state now in place of the card's own", () => {
+    const r = rule({ entity: "select.scene", state: "Bright" });
+    expect(ruleMatches(r, shown, own, true, states)).toBe(true);
+    expect(
+      ruleMatches(rule({ entity: "select.scene", state: "Relax" }), shown, own, true, states),
+    ).toBe(false);
+    // (a number as its state matches above and below)
+    const power = { "sensor.p": st(1200, {}, "sensor.p") } as HassEntities;
+    expect(ruleMatches(rule({ entity: "sensor.p", above: 1000 }), shown, own, true, power)).toBe(
+      true,
+    );
+    expect(ruleMatches(rule({ entity: "sensor.p", below: 1000 }), shown, own, true, power)).toBe(
+      false,
+    );
+  });
+  it("reads that entity's attribute where the rule names one", () => {
+    const r = rule({ entity: "select.scene", attribute: "brightness", above: 50 });
+    expect(ruleMatches(r, shown, own, true, states)).toBe(true);
+    const none = rule({ entity: "select.scene", attribute: "effect", state: "x" });
+    expect(ruleMatches(none, shown, own, true, states)).toBe(false);
+  });
+  it("needs neither the card's entity nor its value", () => {
+    const r = rule({ entity: "select.scene", state: "Bright" });
+    expect(ruleMatches(r, txt(""), undefined, true, states)).toBe(true);
+  });
+  it("never matches a past bucket, nor an entity that is not there", () => {
+    const r = rule({ entity: "select.scene", state: "Bright" });
+    expect(ruleMatches(r, shown, own, false, states)).toBe(false);
+    expect(ruleMatches(r, shown, own, true, {} as HassEntities)).toBe(false);
+    expect(ruleMatches(r, shown, own)).toBe(false);
+    // (not even where the card's own state would match)
+    expect(
+      ruleMatches(rule({ entity: "select.gone", state: "on" }), shown, own, true, states),
+    ).toBe(false);
+  });
+  it("decides the look on the v3 cards, and is left out on the entity cards", () => {
+    const e = ent({
+      entity: "light.a",
+      rules: [
+        { entity: "select.scene", state: "Bright", icon: "mdi:weather-sunny", color: "amber" },
+      ],
+    });
+    expect(e.rules[0].entity).toBe("select.scene");
+    const hass = { states } as unknown as HomeAssistant;
+    expect(resolveLook(e, shown, own, tpl, hass).rule).toBeNull();
+    e.ruleWins = true;
+    const look = resolveLook(e, shown, own, tpl, hass);
+    expect(look.icon).toBe("mdi:weather-sunny");
+    expect(look.color).toBe("amber");
+  });
+});
+
+describe("a value of other entities", () => {
+  const states = {
+    "climate.a": st("heat", { current_temperature: 21.4, hvac_action: "heating" }, "climate.a"),
+    "climate.b": st("off", { current_temperature: 19, hvac_action: "off" }, "climate.b"),
+    "light.a": st("on", {}, "light.a"),
+    "light.b": st("off", {}, "light.b"),
+    "light.c": st("unavailable", {}, "light.c"),
+    "cover.a": st("open", { current_position: 0 }, "cover.a"),
+  } as HassEntities;
+  it("reads another entity's state or attribute", () => {
+    const temp = ent({ value: { entity: "climate.a", attribute: "current_temperature" } });
+    expect(readValue(temp, st("x"), tpl, states)).toEqual({ raw: "21.4", num: 21.4, avail: true });
+    expect(readValue(ent({ value: { entity: "light.a" } }), st("x"), tpl, states).raw).toBe("on");
+    // a thermostat's hvac_mode is its state
+    const mode = ent({ value: { entity: "climate.a", attribute: "hvac_mode" } });
+    expect(readValue(mode, st("x"), tpl, states).raw).toBe("heat");
+    // one that is not there is not available
+    expect(readValue(ent({ value: { entity: "light.gone" } }), st("x"), tpl, states).avail).toBe(
+      false,
+    );
+  });
+  it("counts the entities that are on, the unavailable ones for nothing", () => {
+    const ids = [
+      "light.a",
+      "light.b",
+      "light.c",
+      "light.gone",
+      "cover.a",
+      "climate.a",
+      "climate.b",
+    ];
+    // (a light on, a cover open, a thermostat not off)
+    expect(countOf(states, ids, null, null)).toBe(3);
+    expect(countOf(undefined, ids, null, null)).toBe(0);
+    const lights = ent({ value: { count: ["light.a", "light.b"] } });
+    expect(readValue(lights, undefined, tpl, states)).toEqual({ raw: "1", num: 1, avail: true });
+  });
+  it("counts those in a state, of themselves or of an attribute", () => {
+    const rooms = ["climate.a", "climate.b"];
+    expect(countOf(states, rooms, null, "off")).toBe(1);
+    expect(countOf(states, rooms, "hvac_action", "heating")).toBe(1);
+    expect(countOf(states, rooms, "hvac_mode", "heat")).toBe(1);
+    expect(countOf(states, rooms, "humidity", "50")).toBe(0);
+    // an attribute alone: those where it is set and not nothing
+    expect(countOf(states, ["cover.a", "climate.a"], "current_position", null)).toBe(0);
+    expect(countOf(states, rooms, "current_temperature", null)).toBe(2);
+  });
+  it("needs no entity of its own", () => {
+    const none = (value: unknown) => normalizeEntity({ value } as RawEntity, ctx, "e");
+    expect(none({ count: ["light.a"] }).entity).toBeNull();
+    expect(none({ entity: "light.a" }).entity).toBeNull();
+  });
+  it("is an error where it is neither, or names what it does not take", () => {
+    const bad = (value: unknown) => () => ent({ value } as RawEntity);
+    expect(bad({ count: [] })).toThrow(/t: e.value.count is a list of entity ids/);
+    expect(bad({ count: ["kitchen"] })).toThrow(/value.count is a list of entity ids/);
+    expect(bad({ entity: "kitchen" })).toThrow(
+      /value is a text, a template, \{ entity, attribute \}/,
+    );
+    expect(bad({})).toThrow(/value is a text, a template/);
+    expect(bad({ entity: "light.a", state: "on" })).toThrow(/takes entity, attribute, not state/);
+    expect(bad({ count: ["light.a"], unit: "x" })).toThrow(
+      /takes count, attribute, state, not unit/,
+    );
+    expect(bad({ entity: "light.a", attribute: 3 })).toThrow(/value.attribute is the name/);
   });
 });
 

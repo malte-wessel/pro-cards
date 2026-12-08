@@ -98,6 +98,21 @@ describe("the editor form: the content", () => {
     expect(edit({ ...TEMP, ...texts }, cleared, "tile")).toEqual(TEMP);
   });
 
+  it("keeps a value of other entities as written, until a text takes its place", () => {
+    const count = { count: ["light.living_room", "light.kitchen"] };
+    const cfg = { ...TEMP, value: count };
+    // (no text field shows it)
+    expect(formOf(cfg, "tile").value).toBe("");
+    expect(edit(cfg, { name: "Lights" }, "tile")).toEqual({ ...cfg, name: "Lights" });
+    expect(edit(cfg, { value: "3" }, "tile")).toEqual({ ...TEMP, value: "3" });
+    // a badge's goes with what its form does not show
+    const badge = { entity: "light.kitchen", value: { entity: "sensor.living_room_temperature" } };
+    const item = badgeToForm(badge);
+    expect(item.value).toBeUndefined();
+    expect(badgeFromForm(item)).toEqual(badge);
+    expect(badgeFromForm({ ...item, color: "red" })).toEqual({ ...badge, color: "red" });
+  });
+
   it("writes numbers, a zero too, and drops what is not one", () => {
     expect(edit(TEMP, { decimals: 0, min: 0, max: 30 }, "tile")).toEqual({
       ...TEMP,

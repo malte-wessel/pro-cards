@@ -9,6 +9,9 @@ _Beta_
 - **`variant: tinted` on a hold**, as on the switch beside it.
 - **A room's `color`** on the power and energy flow cards colours its icon; the editor's field for it now works.
 - **`summary: false`** on the power and energy flow cards leaves out the line above the tree.
+- **Swipe card**: `height: rows` makes every card as tall as the tallest, each at least the rows its grid options ask for, as in a section: a poster with little on it (a camera's picture) keeps a poster's height. `equal` and `auto` are as they were.
+- **A rule reads another entity:** `rules: [{ entity: binary_sensor.window_kitchen, state: "on", color: blue }]` matches that entity's state, or its `attribute`, in place of the card's own, on posters, tiles, badges and buttons. [Rules](https://malte-wessel.github.io/pro-cards/cards/look#rules)
+- **A value of other entities:** `value: { entity: climate.kitchen, attribute: current_temperature }`, or how many are on: `value: { count: [binary_sensor.window_a, binary_sensor.window_b] }` (with `attribute` and `state`: how many are in that state), on posters, tiles, badges and buttons. [Values of other entities](https://malte-wessel.github.io/pro-cards/cards/look#values-of-other-entities)
 
 ### Changed: existing cards look different
 

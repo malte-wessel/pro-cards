@@ -97,6 +97,9 @@
         "attribute": {
           "$ref": "#/$defs/ruleAttribute"
         },
+        "entity": {
+          "$ref": "#/$defs/ruleEntity"
+        },
         "color": {
           "$ref": "defs.schema.json#/$defs/color",
           "description": "The card's colour while the rule matches (wins over the card's `color`)"
@@ -354,6 +357,11 @@
       },
       "description": "Options of segments and select (default: the entity's modes or options, a cover's or light's favourites); with type: buttons, the domain's own buttons by name ([stop, locate]) or your own: { entity, name, icon, color, rules, tap_action, … }"
     },
+    "ruleEntity": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z0-9_]+$",
+      "description": "The entity the rule reads in place of the card's own: its state, or its attribute (a scene button lit while the select says that scene runs). It matches the entity's state of now, never a past value of a plot"
+    },
     "ruleAttribute": {
       "type": "string",
       "minLength": 1,
@@ -454,6 +462,9 @@
         },
         "attribute": {
           "$ref": "#/$defs/ruleAttribute"
+        },
+        "entity": {
+          "$ref": "#/$defs/ruleEntity"
         },
         "color": {
           "$ref": "defs.schema.json#/$defs/color"
@@ -2214,6 +2225,9 @@
         },
         "attribute": {
           "$ref": "#/$defs/ruleAttribute"
+        },
+        "entity": {
+          "$ref": "#/$defs/ruleEntity"
         },
         "color": {
           "$ref": "defs.schema.json#/$defs/color"
