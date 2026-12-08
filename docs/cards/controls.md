@@ -474,7 +474,7 @@ grid_options: { columns: 6 }
 
 ### Rules
 
-A button's `rules` work as a badge's: `state`, `above` or `below`, the first match wins, and its `icon` and `color` win over the button's. A rule's `value` is the text while it matches, also on a button that shows no value. `active: true` fills the button while the rule matches, `active: false` keeps it grey; a grey button takes the rule's colour on its icon. `pulse: true` draws a ring around it.
+A button's `rules` work as a badge's: `state`, `above` or `below`, the first match wins, and its `icon` and `color` win over the button's. A rule's `entity` reads another entity in place of the button's: a scene's button filled while a select says that scene runs (`{ entity: select.kitchen_scene, state: Bright, active: true }`). A rule's `value` is the text while it matches, also on a button that shows no value. `active: true` fills the button while the rule matches, `active: false` keeps it grey; a grey button takes the rule's colour on its icon. `pulse: true` draws a ring around it.
 
 ::: live
 
@@ -699,20 +699,20 @@ The first is what a control of its type sets unless `attribute` names another.
 
 Each entry of `options` with `type: buttons`. A button needs an `entity` or a `tap_action`.
 
-| Key                | Default           | Description                                                                                                                         |
-| ------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`           |                   | What the button shows and runs or switches, and the target of its `tap_action`.                                                     |
-| `tap_action`       | the entity's own  | A Home Assistant action to run (`perform-action`, `navigate`, `more-info` …).                                                       |
-| `name`             | the entity's name | Its name, written beside the icon with `show_name: true`. Template allowed, or its parts: `[{ type: entity }]`.                     |
-| `show_name`        | `false`           | Write the name beside the icon.                                                                                                     |
-| `attribute`        | –                 | Shows this attribute in place of the state.                                                                                         |
-| `value`            | the state         | A text or a template of your own; it shows without `show_value`.                                                                    |
-| `show_value`       | `false`           | Write the value after the name.                                                                                                     |
-| `unit`, `decimals` | the entity's      | The value's unit and decimal places.                                                                                                |
-| `prefix`, `suffix` | –                 | Text before and after the value.                                                                                                    |
-| `icon`             | the entity's icon | `mdi:` icon; a matching rule's wins.                                                                                                |
-| `color`            | its entity's      | Colour token, hex, `var()` or a template: the fill while it is filled (else the card's); a matching rule's wins.                    |
-| `rules`            | –                 | `state`, `above` or `below`, and an optional `attribute`, setting `icon`, `color`, `value`, `active` and `pulse`. First match wins. |
-| `visibility`       | always            | [Conditions](/guide/visibility): the button is drawn only while they hold.                                                          |
+| Key                | Default           | Description                                                                                                                                     |
+| ------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`           |                   | What the button shows and runs or switches, and the target of its `tap_action`.                                                                 |
+| `tap_action`       | the entity's own  | A Home Assistant action to run (`perform-action`, `navigate`, `more-info` …).                                                                   |
+| `name`             | the entity's name | Its name, written beside the icon with `show_name: true`. Template allowed, or its parts: `[{ type: entity }]`.                                 |
+| `show_name`        | `false`           | Write the name beside the icon.                                                                                                                 |
+| `attribute`        | –                 | Shows this attribute in place of the state.                                                                                                     |
+| `value`            | the state         | A text or a template of your own, or [other entities' value](/cards/look#values-of-other-entities); it shows without `show_value`.              |
+| `show_value`       | `false`           | Write the value after the name.                                                                                                                 |
+| `unit`, `decimals` | the entity's      | The value's unit and decimal places.                                                                                                            |
+| `prefix`, `suffix` | –                 | Text before and after the value.                                                                                                                |
+| `icon`             | the entity's icon | `mdi:` icon; a matching rule's wins.                                                                                                            |
+| `color`            | its entity's      | Colour token, hex, `var()` or a template: the fill while it is filled (else the card's); a matching rule's wins.                                |
+| `rules`            | –                 | `state`, `above` or `below`, and an optional `attribute` or `entity`, setting `icon`, `color`, `value`, `active` and `pulse`. First match wins. |
+| `visibility`       | always            | [Conditions](/guide/visibility): the button is drawn only while they hold.                                                                      |
 
 `label` and `action` (3.0) are read until 4.0: `label: Dim` is `name: Dim` with `show_name: true`, `action` is `tap_action`.

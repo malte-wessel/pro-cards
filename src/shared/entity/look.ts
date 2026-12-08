@@ -1,7 +1,7 @@
 // Value reading and look resolution (pure).
 import { safeColor, stateActive, stateColorCss } from "../color.ts";
 import { DEVICE_CLASS_ICON } from "../constants.ts";
-import type { HassEntity, HomeAssistant } from "../ha.ts";
+import type { HassEntities, HassEntity, HomeAssistant } from "../ha.ts";
 import { t } from "../i18n.ts";
 import { clamp01, isNum, isTemplate } from "../util.ts";
 import type { BadgeIcon, EntityItem, Rule } from "./config.ts";
@@ -36,16 +36,49 @@ export interface Look {
   badgeIcon?: BadgeIcon;
 }
 
+// an entity's state, or one of its attributes (`hvac_mode` names a climate's state: Home Assistant
+// keeps the mode there, not in an attribute)
+const stateOrAttr = (st: HassEntity | undefined, key: string | null): unknown =>
+  !key
+    ? st?.state
+    : key === "hvac_mode" && st?.entity_id.startsWith("climate.")
+      ? st.state
+      : st?.attributes?.[key];
+
+// how many of `ids` are in `state` (of their `key`), else on as Home Assistant counts them (a
+// light on, a cover open, a thermostat not off); the unavailable ones count for nothing
+export const countOf = (
+  states: HassEntities | undefined,
+  ids: readonly string[],
+  key: string | null,
+  state: string | null,
+): number =>
+  ids.filter((id) => {
+    const st = states?.[id];
+    if (!st || st.state === "unavailable" || st.state === "unknown") return false;
+    if (state !== null) {
+      const v = stateOrAttr(st, key);
+      return v !== undefined && v !== null && String(v) === state;
+    }
+    return key ? !!stateOrAttr(st, key) : stateActive(st);
+  }).length;
+
 export const readValue = (
   ent: EntityItem,
   st: HassEntity | undefined,
   tplGet: TplGet,
+  states?: HassEntities,
 ): ValueModel => {
   const v = ent.valueSrc;
   // an empty text is a blank value, not a missing one (a row of custom buttons without an entity)
   if (v.kind === "text" && v.text === "") return { raw: "", num: null, avail: true };
+  if (v.kind === "count") {
+    const n = countOf(states, v.ids, v.key, v.state);
+    return { raw: String(n), num: n, avail: true };
+  }
   let raw: unknown;
-  if (v.kind === "template") {
+  if (v.kind === "entity") raw = stateOrAttr(states?.[v.entity], v.key);
+  else if (v.kind === "template") {
     raw = tplGet(v.template);
     // no result yet: a blank value, not an unavailable one (it is on its way)
     if (raw === undefined) return { raw: "", num: null, avail: true };
@@ -106,15 +139,26 @@ const attrModel = (st: HassEntity, key: string): ValueModel => {
 // whether a rule matches: on the value it reads (`ruleModel`), or on its own attribute of the
 // entity now; `now` false (a past bucket of the history) leaves an attribute's rule out, as no
 // attribute of then is known
+// (a rule's own `entity`: that entity's state now, or its attribute; never a past bucket, nor one
+// that is not there)
 export const ruleMatches = (
   rule: Rule,
   model: ValueModel,
   st: HassEntity | undefined,
   now = true,
-): boolean =>
-  rule.attribute
+  states?: HassEntities,
+): boolean => {
+  if (rule.entity) {
+    const other = states?.[rule.entity];
+    if (!now || !other) return false;
+    if (rule.attribute) return matchRule(rule, attrModel(other, rule.attribute));
+    const s = other.state;
+    return matchRule(rule, { raw: s, num: isNum(s) ? Number(s) : null, avail: true }, s);
+  }
+  return rule.attribute
     ? now && !!st && matchRule(rule, attrModel(st, rule.attribute))
     : matchRule(rule, model, now ? st?.state : null);
+};
 
 // the entity's picture: the local copy Home Assistant keeps, else the integration's URL
 export const pictureOf = (st: HassEntity | undefined): string | null => {
@@ -172,7 +216,7 @@ export const resolveLook = (
   const rule =
     ent.rules.find((r) =>
       ent.ruleWins
-        ? ruleMatches(r, ruleModel, st, now)
+        ? ruleMatches(r, ruleModel, st, now, hass?.states)
         : matchRule(r, ruleModel, now ? st?.state : null),
     ) ?? null;
   // a v3 badge's and a button's rule writes its text as a value, a template too

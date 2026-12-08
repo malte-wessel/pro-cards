@@ -17,7 +17,7 @@ import { stateActive } from "../color.ts";
 import type { EntityCardConfig, EntityItem } from "./config.ts";
 import type { ControlHost } from "./control.ts";
 import { fmtNumber as fmtNum, fmtTime as fmtT, langOf as lang } from "../format.ts";
-import type { HassEntity, HomeAssistant } from "../ha.ts";
+import type { HassEntities, HassEntity, HomeAssistant } from "../ha.ts";
 import type { Point } from "../history.ts";
 import type { TextCache } from "../typography.ts";
 import { t } from "../i18n.ts";
@@ -101,8 +101,21 @@ export const nameOf = (ctx: FormatCtx, ent: EntityItem, st: HassEntity | undefin
   "";
 // the unit: the config unit, the entity's unit for the state, `<attribute>_unit` for an attribute
 // (how weather entities carry temperature_unit, wind_speed_unit …)
-export const unitOf = (ent: EntityItem, st: HassEntity | undefined): string => {
+export const unitOf = (
+  ent: EntityItem,
+  st: HassEntity | undefined,
+  states?: HassEntities,
+): string => {
   if (ent.unit !== null) return ent.unit;
+  const src = ent.valueSrc;
+  // another entity's value: its unit (a thermostat's temperatures: its temperature_unit)
+  if (src.kind === "entity") {
+    const o = states?.[src.entity]?.attributes;
+    const u = src.key
+      ? (o?.[`${src.key}_unit`] ?? (/temperature/.test(src.key) ? o?.temperature_unit : null))
+      : o?.unit_of_measurement;
+    return typeof u === "string" ? u : "";
+  }
   const a = st?.attributes;
   if (!a) return "";
   const k = ent.valueSrc.kind;
@@ -127,7 +140,7 @@ export const fmtNumber = (
   const dec =
     ent.decimals ?? Math.min(2, decimalsOf(ent.valueSrc.kind === "state" ? st?.state : v));
   const n = fmtNum(ctx.hass, v, dec);
-  const unit = withUnit ? unitOf(ent, st) : "";
+  const unit = withUnit ? unitOf(ent, st, ctx.hass?.states) : "";
   return unit ? `${n} ${unit}` : n;
 };
 // a v3 item's written attribute as Home Assistant writes it ("75 %", "21.6 °C", "Heating"); null
@@ -189,7 +202,7 @@ export const fmtValue = (
       st &&
       typeof hass?.formatEntityState === "function";
     let num: string,
-      unit = unitOf(ent, st);
+      unit = unitOf(ent, st, hass?.states);
     if (useHa && hass?.formatEntityState && st) {
       let s: string;
       try {
@@ -282,7 +295,7 @@ export const modelOf = (ctx: FormatCtx, ent: EntityItem): EntityModel => {
   const st = stateOf(ctx, ent);
   const tplGet = tplGetter(ctx);
   const count = ent.visual === "count" ? countModel(ctx, ent, st) : null;
-  const model = count?.model ?? readValue(ent, st, tplGet);
+  const model = count?.model ?? readValue(ent, st, tplGet, ctx.hass?.states);
   if (ent.entity && !st) {
     model.avail = false;
     model.missing = true;

@@ -280,8 +280,12 @@ const itemToForm = (x: unknown, keys: readonly string[], id = "entity"): Raw => 
   const item: Raw = {};
   const more: Raw = {};
   for (const [k, v] of Object.entries(o)) {
-    // an icon or a visual as an object (a place, a window) is the item's YAML
-    const inForm = keys.includes(k) && !((k === "icon" || k === "visual") && typeof v !== "string");
+    // an icon or a visual as an object (a place, a window), a value of other entities (a count,
+    // another entity's state) is the item's YAML
+    const inForm =
+      keys.includes(k) &&
+      !((k === "icon" || k === "visual") && typeof v !== "string") &&
+      !(k === "value" && isObj(v));
     (inForm ? item : more)[k] = v;
   }
   if (Object.keys(more).length) item.more = more;
@@ -355,7 +359,9 @@ export const badgeToForm = (x: unknown): Raw => {
       item.name = nameToForm(v);
       // (as written, so a name left as it was keeps its spelling: one part alone stays one part)
       if (isObj(v)) item.name_written = v;
-    } else if (BADGE_PLAIN.includes(k)) item[k] = v;
+    }
+    // (a value of other entities, a count or another entity's state, stays in the YAML)
+    else if (BADGE_PLAIN.includes(k) && !(k === "value" && isObj(v))) item[k] = v;
     else more[k] = v;
   }
   if (Object.keys(more).length) item.more = more;
@@ -647,7 +653,9 @@ export const configToForm = (
     hover: c.hover !== false,
     fill_height: c.fill_height !== false,
   };
-  for (const k of TEXTS) d[k] = c[k] ?? "";
+  // (a value of other entities, a count or another entity's state, has no text field: it stays
+  // as written, configFromForm keeps it)
+  for (const k of TEXTS) d[k] = isObj(c[k]) ? "" : (c[k] ?? "");
   // the line under the value: shown unless `secondary: false`
   d.show_secondary = c.secondary !== false;
   if (c.secondary === false) d.secondary = "";
@@ -1017,7 +1025,9 @@ export const formToConfig = (
   setOrDrop(c, "name", name, name === undefined);
   setOrDrop(c, "color", data.color, !data.color);
   // (a text written empty stays while its field is: `unit: ""` hides the unit)
-  for (const k of TEXTS) setOrDrop(c, k, data[k], !filled(data[k]) && !(p[k] === "" && !data[k]));
+  for (const k of TEXTS)
+    if (!(isObj(p[k]) && !filled(data[k])))
+      setOrDrop(c, k, data[k], !filled(data[k]) && !(p[k] === "" && !data[k]));
   // the line under the value turned off: no line at all, not even the kind's
   if (thing !== "row" && data.show_secondary === false) c.secondary = false;
   // numbers as their fields have them (one written as text, `min: "10"`, stays until its field
