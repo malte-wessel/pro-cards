@@ -201,6 +201,7 @@ const nl: Translation = {
   "weather.wind": "Wind",
   "weather.high": "Maximum",
   "weather.low": "Minimum",
+  "weather.night_of": "{day}nacht",
   "weather.no_forecast": "geen voorspelling",
   "weather.attr.humidity": "Luchtvochtigheid",
   "weather.attr.pressure": "Luchtdruk",

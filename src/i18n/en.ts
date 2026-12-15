@@ -199,6 +199,7 @@ const en = {
   "weather.wind": "Wind",
   "weather.high": "High",
   "weather.low": "Low",
+  "weather.night_of": "{day} night",
   "weather.no_forecast": "no forecast",
   "weather.attr.humidity": "Humidity",
   "weather.attr.pressure": "Pressure",

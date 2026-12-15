@@ -201,6 +201,7 @@ const nb: Translation = {
   "weather.wind": "Vind",
   "weather.high": "Høyeste",
   "weather.low": "Laveste",
+  "weather.night_of": "{day} natt",
   "weather.no_forecast": "ingen værmelding",
   "weather.attr.humidity": "Luftfuktighet",
   "weather.attr.pressure": "Lufttrykk",

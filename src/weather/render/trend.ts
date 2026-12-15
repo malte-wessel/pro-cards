@@ -10,7 +10,8 @@ import {
   unitOf,
   type RenderCtx,
 } from "../../shared/entity/model.ts";
-import { fmtTime } from "../../shared/format.ts";
+import { fmtTime, timeZoneOf } from "../../shared/format.ts";
+import { zonedParts } from "../../shared/calendar.ts";
 import type { ForecastEntry } from "../../shared/ha.ts";
 import { t } from "../../shared/i18n.ts";
 import {
@@ -244,9 +245,20 @@ export const drawTrendSection = (
     series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
     t0 = entries.length ? timeOf(entries[0]) : ctx.now;
     t1 = entries.length > 1 ? timeOf(entries[entries.length - 1]) : t0 + DAY;
-    // a period by its weekday and the hour it starts: a day's and a night's share the weekday
-    timeFmt = (tt) =>
-      fmtTime(ctx.hass, tt, { weekday: "long", hour: "2-digit", minute: "2-digit" });
+    // a period by its name, as the integration's own forecast says it ("Monday", "Monday night"),
+    // not its start: a stamp is when the period begins, not when its high or low comes. A night
+    // that starts after midnight (SMHI stamps it 00:00) is the evening before's
+    const zone = timeZoneOf(ctx.hass);
+    timeFmt = (tt) => {
+      const e = entries.find((x) => timeOf(x) === tt);
+      if (e?.is_daytime !== false)
+        return fmtTime(ctx.hass, tt, { weekday: "long", timeZone: zone });
+      const day = fmtTime(ctx.hass, zonedParts(tt, zone).h < 12 ? tt - DAY / 2 : tt, {
+        weekday: "long",
+        timeZone: zone,
+      });
+      return t(ctx.hass, "weather.night_of", { day });
+    };
     chart._head = (tt) => {
       const e = entries.find((x) => timeOf(x) === tt);
       return e ? condLabel(e.condition, e.temperature) : null;

@@ -696,6 +696,14 @@ describe("the twice-daily trend", async () => {
     expect(prob.pts.map((p) => p.v)).toEqual([10, 70, 10, 70]);
     expect(temp.pts.map((p) => new Date(p.t).getHours())).toEqual([6, 18, 6, 18]);
     expect(chart._head!(temp.pts[1].t)).toMatch(/Rain/);
+    // the pointer names the periods, not the hour they start
+    const spec = chart._spec as unknown as { timeFmt: (t: number) => string };
+    expect(temp.pts.map((p) => spec.timeFmt(p.t))).toEqual([
+      "Tuesday",
+      "Tuesday night",
+      "Wednesday",
+      "Wednesday night",
+    ]);
   });
 
   it("starts with the first period when none has begun, and says when there is none", () => {
@@ -746,6 +754,11 @@ describe("the twice-daily trend", async () => {
     const temp = el.querySelector<Chart>(".trend")!._spec!.series[0];
     // three days where seven were asked for: as far as the forecast goes
     expect(temp.pts.map((p) => p.v)).toEqual([8, -2, 8, -2, 8, -2]);
+    // a night stamped at midnight is the evening before's
+    const spec = el.querySelector<Chart>(".trend")!._spec as unknown as {
+      timeFmt: (t: number) => string;
+    };
+    expect(spec.timeFmt(temp.pts[1].t)).toBe("Tuesday night");
   });
 
   it("is offered by the trend's editor, not the forecast's", () => {

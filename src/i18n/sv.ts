@@ -201,6 +201,7 @@ const sv: Translation = {
   "weather.wind": "Vind",
   "weather.high": "Högsta",
   "weather.low": "Lägsta",
+  "weather.night_of": "{day} natt",
   "weather.no_forecast": "ingen prognos",
   "weather.attr.humidity": "Luftfuktighet",
   "weather.attr.pressure": "Lufttryck",

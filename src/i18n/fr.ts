@@ -201,6 +201,7 @@ const fr: Translation = {
   "weather.wind": "Vent",
   "weather.high": "Maximum",
   "weather.low": "Minimum",
+  "weather.night_of": "{day} nuit",
   "weather.no_forecast": "pas de prévisions",
   "weather.attr.humidity": "Humidité",
   "weather.attr.pressure": "Pression",

@@ -200,6 +200,7 @@ const cs: Translation = {
   "weather.wind": "Vítr",
   "weather.high": "Maximum",
   "weather.low": "Minimum",
+  "weather.night_of": "{day} v noci",
   "weather.no_forecast": "žádná předpověď",
   "weather.attr.humidity": "Vlhkost",
   "weather.attr.pressure": "Tlak",

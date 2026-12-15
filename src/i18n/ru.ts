@@ -201,6 +201,7 @@ const ru: Translation = {
   "weather.wind": "Ветер",
   "weather.high": "Максимум",
   "weather.low": "Минимум",
+  "weather.night_of": "{day}, ночь",
   "weather.no_forecast": "нет прогноза",
   "weather.attr.humidity": "Влажность",
   "weather.attr.pressure": "Давление",
