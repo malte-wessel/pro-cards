@@ -274,7 +274,8 @@ export const sectionToForm = (s: Raw): HaFormData => {
     d.secondary = typeof s.secondary === "string" ? s.secondary : "";
   }
   if (kind === "forecast" || kind === "trend") {
-    d.mode = s.mode === "hourly" ? "hourly" : "daily";
+    d.mode =
+      s.mode === "hourly" || (kind === "trend" && s.mode === "twice_daily") ? s.mode : "daily";
     d.days = typeof s.days === "number" ? s.days : DEFAULTS.days;
     d.hours = typeof s.hours === "number" ? s.hours : DEFAULTS.hours;
   }
@@ -403,7 +404,11 @@ export const sectionSchema = (
   ];
   const window: HaFormSchema[] = [
     grid(
-      select("mode", ["daily", "hourly"], (v) => L(`mode.${v}`)),
+      select(
+        "mode",
+        kind === "trend" ? ["daily", "twice_daily", "hourly"] : ["daily", "hourly"],
+        (v) => L(`mode.${v}`),
+      ),
       data.mode === "hourly"
         ? num("hours", 1, DEFAULTS.maxHours)
         : num("days", 1, DEFAULTS.maxDays),

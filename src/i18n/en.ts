@@ -484,6 +484,7 @@ const en = {
   "editor.weather.kind.entities": "Entities (until 4.0)",
   "editor.weather.mode.daily": "Daily",
   "editor.weather.mode.hourly": "Hourly",
+  "editor.weather.mode.twice_daily": "Day and night",
   "editor.weather.forecast_layout.vertical": "Rows, one under the other",
   "editor.weather.forecast_layout.horizontal": "Columns, side by side",
   "editor.weather.quantity.temperature": "Temperature",

@@ -33,7 +33,7 @@ import {
   wantedForecasts,
   type WeatherConfig,
 } from "./weather/config.ts";
-import { CARD_TYPE } from "./weather/constants.ts";
+import { CARD_TYPE, type TrendMode } from "./weather/constants.ts";
 import { ForecastFeed } from "./shared/weather/feed.ts";
 import {
   dailyTypeOf,
@@ -178,6 +178,8 @@ export class WeatherCard extends EntityCardBase {
     if (want.hourly && supportsForecast(st, "hourly")) out.push("hourly");
     const daily = want.daily ? dailyTypeOf(st) : null;
     if (daily) out.push(daily);
+    if (want.twiceDaily && daily !== "twice_daily" && supportsForecast(st, "twice_daily"))
+      out.push("twice_daily");
     return out;
   }
   _subscribeForecasts() {
@@ -303,9 +305,15 @@ export class WeatherCard extends EntityCardBase {
     // a section is drawn again only when what it shows changed: its forecast, the entity (its
     // rules read it), the language, the templates, the hour or the day, its size (a trend)
     const daily = dailyTypeOf(st);
-    const drawn = (el: HTMLElement, mode: "hourly" | "daily", chart: HTMLElement | null) =>
+    // an entity without a twice-daily forecast: "no forecast" too
+    const twiceDaily = supportsForecast(st, "twice_daily") ? this._feed.forecast.twice_daily : null;
+    const drawn = (el: HTMLElement, mode: TrendMode, chart: HTMLElement | null) =>
       !depsChanged(this._sectionInputs, el, [
-        mode === "hourly" ? hourly : daily && this._feed.forecast[daily],
+        mode === "hourly"
+          ? hourly
+          : mode === "twice_daily"
+            ? twiceDaily
+            : daily && this._feed.forecast[daily],
         st,
         formatKeyOf(this._hass),
         // the location (night hours) and units; by value, a test double rebuilds the object
@@ -313,7 +321,8 @@ export class WeatherCard extends EntityCardBase {
         this._hass?.config?.longitude,
         JSON.stringify(this._hass?.config?.unit_system ?? null),
         this._tpl.version,
-        mode === "hourly" ? hourStart(ctx.now) : new Date(ctx.now).toDateString(),
+        // a twice-daily trend starts with the period under way: it moves on within the day
+        mode === "daily" ? new Date(ctx.now).toDateString() : hourStart(ctx.now),
         this._fillEpoch,
         chart?.clientWidth,
         chart?.clientHeight,
@@ -331,7 +340,7 @@ export class WeatherCard extends EntityCardBase {
           el,
           cfg,
           sec,
-          hourly,
+          sec.mode === "twice_daily" ? twiceDaily : hourly,
           sec.mode === "daily" ? this._days(sec.count) : undefined,
         );
       else if (sec?.kind === "forecast")

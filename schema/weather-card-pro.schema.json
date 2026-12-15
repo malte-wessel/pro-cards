@@ -461,7 +461,7 @@
           },
           {
             "type": "object",
-            "description": "The multi trend plot of the forecast: one line per quantity (daily: the temperature as high and low)",
+            "description": "The multi trend plot of the forecast: one line per quantity (daily: the temperature as high and low; twice_daily: the day and night periods as they come)",
             "properties": {
               "type": {
                 "const": "trend"
@@ -472,7 +472,7 @@
               },
               "mode": {
                 "type": "string",
-                "enum": ["hourly", "daily"],
+                "enum": ["hourly", "daily", "twice_daily"],
                 "default": "daily"
               },
               "days": {
@@ -480,7 +480,7 @@
                 "minimum": 1,
                 "maximum": 10,
                 "default": 7,
-                "description": "daily: days, today first"
+                "description": "daily: days, today first; twice_daily: days of a day and a night period each, the one under way first"
               },
               "show": {
                 "type": "array",

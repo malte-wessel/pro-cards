@@ -486,6 +486,7 @@ const ru: Translation = {
   "editor.weather.kind.entities": "Объекты (до 4.0)",
   "editor.weather.mode.daily": "По дням",
   "editor.weather.mode.hourly": "По часам",
+  "editor.weather.mode.twice_daily": "День и ночь",
   "editor.weather.forecast_layout.vertical": "Строки друг под другом",
   "editor.weather.forecast_layout.horizontal": "Столбцы рядом",
   "editor.weather.quantity.temperature": "Температура",

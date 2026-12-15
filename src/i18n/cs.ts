@@ -486,6 +486,7 @@ const cs: Translation = {
   "editor.weather.kind.entities": "Entity (do verze 4.0)",
   "editor.weather.mode.daily": "Denně",
   "editor.weather.mode.hourly": "Po hodinách",
+  "editor.weather.mode.twice_daily": "Den a noc",
   "editor.weather.forecast_layout.vertical": "Řádky pod sebou",
   "editor.weather.forecast_layout.horizontal": "Sloupce vedle sebe",
   "editor.weather.quantity.temperature": "Teplota",

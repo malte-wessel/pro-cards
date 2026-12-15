@@ -486,6 +486,7 @@ const sv: Translation = {
   "editor.weather.kind.entities": "Entiteter (till 4.0)",
   "editor.weather.mode.daily": "Dagligen",
   "editor.weather.mode.hourly": "Varje timme",
+  "editor.weather.mode.twice_daily": "Dag och natt",
   "editor.weather.forecast_layout.vertical": "Rader under varandra",
   "editor.weather.forecast_layout.horizontal": "Kolumner bredvid varandra",
   "editor.weather.quantity.temperature": "Temperatur",

@@ -489,6 +489,7 @@ const pl: Translation = {
   "editor.weather.kind.entities": "Encje (do 4.0)",
   "editor.weather.mode.daily": "Dzienna",
   "editor.weather.mode.hourly": "Godzinowa",
+  "editor.weather.mode.twice_daily": "Dzień i noc",
   "editor.weather.forecast_layout.vertical": "Wiersze, jeden pod drugim",
   "editor.weather.forecast_layout.horizontal": "Kolumny, obok siebie",
   "editor.weather.quantity.temperature": "Temperatura",

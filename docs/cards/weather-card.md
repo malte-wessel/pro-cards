@@ -20,7 +20,7 @@ entity: weather.home
 With `sections`, the card draws them in the order you write them. Each section takes a `title` above it, `divider: true` for a line above it, and [`visibility`](/guide/visibility), whose conditions read the weather entity unless they name another.
 
 - `hero`: the condition, the temperature large, and today's high and low.
-- `trend`: a chart of the hourly or daily forecast.
+- `trend`: a chart of the hourly, daily or twice-daily forecast.
 - `forecast`: the next hours or days, as rows or columns.
 
 The entity sections (`row`, `list`, `table`, `grid`, `column`) still work and go in 4.0: put a [tile group](/cards/tile-group-card) beside the card instead (see [below](#values-beside-the-weather)).
@@ -74,7 +74,7 @@ cards:
 
 ## Trend
 
-A `trend` section charts the forecast as the [multi trend card](/cards/multi-trend-card) does. `mode: hourly` shows the next `hours` hours, `mode: daily` the next `days` days, with the temperature as high and low. `show` lists the lines: `temperature`, `precipitation`, `probability` and `wind`, or `{ quantity, name, color }`. Hover or touch the chart for the condition and every value at that time.
+A `trend` section charts the forecast as the [multi trend card](/cards/multi-trend-card) does. `mode: hourly` shows the next `hours` hours, `mode: daily` the next `days` days, with the temperature as high and low. `mode: twice_daily` plots a twice-daily forecast's day and night periods as they come, the one under way first, so the temperature is one line from each day's high down to the night's low and back up. A night's temperature is its low (`templow` where the integration sends one). It needs an integration that offers a twice-daily forecast, such as the National Weather Service, Met Office or SMHI; with any other the section says there is no forecast. A forecast shorter than `days` is drawn as far as it goes. `show` lists the lines: `temperature`, `precipitation`, `probability` and `wind`, or `{ quantity, name, color }`. Hover or touch the chart for the condition and every value at that time.
 
 ::: live
 
@@ -95,6 +95,12 @@ sections:
     days: 7
     divider: true
     show: [temperature, precipitation]
+  - type: trend
+    mode: twice_daily
+    days: 7
+    divider: true
+    show: [temperature]
+    y_axis: true
 ```
 
 :::
@@ -266,8 +272,8 @@ Home Assistant's fifteen conditions: the keys of an `icons` map and the `state` 
 
 | Key                          | Default                        | Description                                                                                                                                                        |
 | ---------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mode`                       | `daily`                        | `hourly` or `daily`.                                                                                                                                               |
-| `hours`, `days`              | `12`, `7`                      | 1 to 48 hours from now, or 1 to 10 days from today.                                                                                                                |
+| `mode`                       | `daily`                        | `hourly`, `daily`, or `twice_daily`: the day and night periods of a twice-daily forecast.                                                                          |
+| `hours`, `days`              | `12`, `7`                      | 1 to 48 hours from now, or 1 to 10 days from today (`twice_daily`: a day and a night period each).                                                                 |
 | `show`                       | `[temperature, precipitation]` | The lines in order: `temperature`, `precipitation`, `probability`, `wind`, or `{ quantity, name, color }`. `wind_speed` and `precipitation_probability` also work. |
 | `layout`                     | `auto`                         | `overlay` (one chart), `lanes` (one per line), or `auto`: overlaid when the lines share a unit.                                                                    |
 | `x_axis`                     | `true`                         | Time labels and gridlines.                                                                                                                                         |

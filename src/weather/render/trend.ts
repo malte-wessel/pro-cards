@@ -1,5 +1,6 @@
 // The trend section: the multi trend plot of the forecast, one line per quantity over the next
-// hours, or over the next days (the temperature as high and low).
+// hours, over the next days (the temperature as high and low), or over the next days' day and
+// night periods (the temperature one line, each period's at its own time).
 import { cssColor } from "../../shared/color.ts";
 import { resolveLook } from "../../shared/entity/look.ts";
 import {
@@ -93,8 +94,8 @@ export const buildTrend = (ctx: RenderCtx, sec: TrendSection) => {
   return el;
 };
 
-// the series of an hourly trend: one per quantity, points on the hours
-const hourlySeries = (
+// the series of an hourly or twice-daily trend: one per quantity, points at the entries' times
+const entrySeries = (
   ctx: RenderCtx,
   cfg: WeatherConfig,
   sec: TrendSection,
@@ -165,7 +166,8 @@ export const drawTrendSection = (
   el: HTMLElement,
   cfg: WeatherConfig,
   sec: TrendSection,
-  hourly: ForecastEntry[] | null | undefined,
+  // the hourly forecast, or the twice-daily one for a twice-daily trend
+  entriesFc: ForecastEntry[] | null | undefined,
   days: Day[] | null | undefined,
 ) => {
   const chart = el.querySelector<ForecastTrendEl>(".trend"),
@@ -212,12 +214,39 @@ export const drawTrendSection = (
     timeFmt: ((t: number) => string) | undefined;
   if (sec.mode === "hourly") {
     const w = hourlyWindow(ctx.now, sec.count);
-    const entries = hoursIn(hourly, w.t0, w.t1);
-    loading = hourly === undefined;
-    series = entries.length ? hourlySeries(ctx, cfg, sec, entries) : [];
+    const entries = hoursIn(entriesFc, w.t0, w.t1);
+    loading = entriesFc === undefined;
+    series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
     t0 = w.t0;
     // the window spans the points themselves: the first hour at the left edge, the last at the right
     t1 = entries.length ? Math.max(timeOf(entries[entries.length - 1]), t0 + 3600e3) : w.t1;
+    chart._head = (tt) => {
+      const e = entries.find((x) => timeOf(x) === tt);
+      return e ? condLabel(e.condition, e.temperature) : null;
+    };
+  } else if (sec.mode === "twice_daily") {
+    // the periods from the one under way (a period starts at its stamp and runs to the next),
+    // a day's and a night's for each of `count` days
+    // a night's temperature is its low: `templow` where the integration sends one (SMHI sends a
+    // period's high and low, Met Office a range), else `temperature` (NWS, Google), as the daily
+    // trend reads a night (daysOf)
+    const sorted = (entriesFc || [])
+      .map((e) =>
+        e.is_daytime === false && typeof e.templow === "number"
+          ? { ...e, temperature: e.templow }
+          : e,
+      )
+      .sort((a, b) => timeOf(a) - timeOf(b));
+    let first = 0;
+    while (first + 1 < sorted.length && timeOf(sorted[first + 1]) <= ctx.now) first++;
+    const entries = sorted.slice(first, first + 2 * sec.count);
+    loading = entriesFc === undefined;
+    series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
+    t0 = entries.length ? timeOf(entries[0]) : ctx.now;
+    t1 = entries.length > 1 ? timeOf(entries[entries.length - 1]) : t0 + DAY;
+    // a period by its weekday and the hour it starts: a day's and a night's share the weekday
+    timeFmt = (tt) =>
+      fmtTime(ctx.hass, tt, { weekday: "long", hour: "2-digit", minute: "2-digit" });
     chart._head = (tt) => {
       const e = entries.find((x) => timeOf(x) === tt);
       return e ? condLabel(e.condition, e.temperature) : null;
