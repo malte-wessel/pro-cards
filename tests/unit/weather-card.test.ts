@@ -20,6 +20,7 @@ import { conditionIcon, conditionText, isNight } from "../../src/shared/weather/
 import {
   dailyRange,
   dailyTypeOf,
+  periodsFrom,
   daysOf,
   forecastPoints,
   hourlyWindow,
@@ -687,7 +688,7 @@ describe("the twice-daily trend", async () => {
     const now = new Date(2026, 11, 15, 10).getTime();
     const ctx = { hass: h, tplResult: new Map(), now } as unknown as Ctx;
     const el = buildTrend(ctx, sec);
-    drawTrendSection(ctx, el, c, sec, fc, undefined);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, fc);
     const chart = el.querySelector<Chart>(".trend")!;
     const [temp, prob] = chart._spec!.series;
     // two days: four periods, high, low, high, low
@@ -696,13 +697,13 @@ describe("the twice-daily trend", async () => {
     expect(prob.pts.map((p) => p.v)).toEqual([10, 70, 10, 70]);
     expect(temp.pts.map((p) => new Date(p.t).getHours())).toEqual([6, 18, 6, 18]);
     expect(chart._head!(temp.pts[1].t)).toMatch(/Rain/);
-    // the pointer names the periods, not the hour they start
+    // the pointer names the periods and their dates, not the hour they start
     const spec = chart._spec as unknown as { timeFmt: (t: number) => string };
     expect(temp.pts.map((p) => spec.timeFmt(p.t))).toEqual([
-      "Tuesday",
-      "Tuesday night",
-      "Wednesday",
-      "Wednesday night",
+      "Tuesday, Dec 15",
+      "Tuesday night, Dec 15",
+      "Wednesday, Dec 16",
+      "Wednesday night, Dec 16",
     ]);
   });
 
@@ -716,11 +717,11 @@ describe("the twice-daily trend", async () => {
       now: new Date(2026, 11, 14, 12).getTime(),
     } as unknown as Ctx;
     const el = buildTrend(ctx, sec);
-    drawTrendSection(ctx, el, c, sec, fc, undefined);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, fc);
     const temp = el.querySelector<Chart>(".trend")!._spec!.series[0];
     expect(temp.pts.map((p) => p.v)).toEqual([31, 48]);
     const none = buildTrend(ctx, sec);
-    drawTrendSection(ctx, none, c, sec, null, undefined);
+    drawTrendSection(ctx, none, c, sec, undefined, undefined, null);
     expect(none.querySelector<HTMLElement>(".trend")!.style.display).toBe("none");
     expect(none.textContent).toMatch(/forecast/i);
   });
@@ -750,7 +751,7 @@ describe("the twice-daily trend", async () => {
       now: new Date(2026, 11, 15, 9).getTime(),
     } as unknown as Ctx;
     const el = buildTrend(ctx, sec);
-    drawTrendSection(ctx, el, c, sec, smhi, undefined);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, smhi);
     const temp = el.querySelector<Chart>(".trend")!._spec!.series[0];
     // three days where seven were asked for: as far as the forecast goes
     expect(temp.pts.map((p) => p.v)).toEqual([8, -2, 8, -2, 8, -2]);
@@ -758,7 +759,32 @@ describe("the twice-daily trend", async () => {
     const spec = el.querySelector<Chart>(".trend")!._spec as unknown as {
       timeFmt: (t: number) => string;
     };
-    expect(spec.timeFmt(temp.pts[1].t)).toBe("Tuesday night");
+    expect(spec.timeFmt(temp.pts[1].t)).toBe("Tuesday night, Dec 15");
+  });
+
+  describe("the period under way", () => {
+    const tz = "UTC";
+    const utc = (d: number, h: number, mi = 0) => Date.UTC(2026, 11, d, h, mi);
+    const p = (at: number, day: boolean): ForecastEntry => ({
+      datetime: new Date(at).toISOString(),
+      temperature: day ? 8 : 2,
+      is_daytime: day,
+    });
+
+    it("begins at its stamp, at any minute", () => {
+      // Xiaomi: a day from sunrise, a night from sunset
+      const xiaomi = [p(utc(15, 7, 52), true), p(utc(15, 16, 47), false), p(utc(16, 7, 53), true)];
+      expect(periodsFrom(xiaomi, utc(15, 16, 46), 1, tz)[0].datetime).toBe(xiaomi[0].datetime);
+      expect(periodsFrom(xiaomi, utc(15, 16, 47), 1, tz)[0].datetime).toBe(xiaomi[1].datetime);
+    });
+
+    it("runs from halfway to the stamp before where the stamps are the periods' middles", () => {
+      // SMHI: days at noon, nights at midnight; at 09:00 the day is under way, not last night
+      const smhi = [p(utc(15, 0), false), p(utc(15, 12), true), p(utc(16, 0), false)];
+      expect(periodsFrom(smhi, utc(15, 5, 59), 1, tz)[0].datetime).toBe(smhi[0].datetime);
+      expect(periodsFrom(smhi, utc(15, 9), 1, tz)[0].datetime).toBe(smhi[1].datetime);
+      expect(periodsFrom(smhi, utc(15, 18), 1, tz)[0].datetime).toBe(smhi[2].datetime);
+    });
   });
 
   it("is offered by the trend's editor, not the forecast's", () => {

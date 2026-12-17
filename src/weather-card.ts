@@ -24,7 +24,7 @@ import type { EntityItem } from "./shared/entity/config.ts";
 import { modelOf, type EntityModel, type RenderCtx } from "./shared/entity/model.ts";
 import type { GridOptions, HomeAssistant, WeatherForecastType } from "./shared/ha.ts";
 import { depsChanged } from "./shared/deps.ts";
-import { formatKeyOf } from "./shared/format.ts";
+import { formatKeyOf, timeZoneOf } from "./shared/format.ts";
 import { hideHover, leaveHides } from "./shared/hover.ts";
 import { t } from "./shared/i18n.ts";
 import type { Visibility } from "./shared/visibility.ts";
@@ -40,6 +40,7 @@ import {
   daysOf,
   hourStart,
   hoursOf,
+  periodsFrom,
   supportsForecast,
   todayOf,
   type Day,
@@ -307,7 +308,12 @@ export class WeatherCard extends EntityCardBase {
     const daily = dailyTypeOf(st);
     // an entity without a twice-daily forecast: "no forecast" too
     const twiceDaily = supportsForecast(st, "twice_daily") ? this._feed.forecast.twice_daily : null;
-    const drawn = (el: HTMLElement, mode: TrendMode, chart: HTMLElement | null) =>
+    // a twice-daily trend starts with the period under way, which may begin at any minute
+    const period = (count: number) =>
+      twiceDaily
+        ? (periodsFrom(twiceDaily, ctx.now, count, timeZoneOf(this._hass))[0]?.datetime ?? null)
+        : null;
+    const drawn = (el: HTMLElement, mode: TrendMode, count: number, chart: HTMLElement | null) =>
       !depsChanged(this._sectionInputs, el, [
         mode === "hourly"
           ? hourly
@@ -321,8 +327,11 @@ export class WeatherCard extends EntityCardBase {
         this._hass?.config?.longitude,
         JSON.stringify(this._hass?.config?.unit_system ?? null),
         this._tpl.version,
-        // a twice-daily trend starts with the period under way: it moves on within the day
-        mode === "daily" ? new Date(ctx.now).toDateString() : hourStart(ctx.now),
+        mode === "daily"
+          ? new Date(ctx.now).toDateString()
+          : mode === "twice_daily"
+            ? period(count)
+            : hourStart(ctx.now),
         this._fillEpoch,
         chart?.clientWidth,
         chart?.clientHeight,
@@ -331,7 +340,12 @@ export class WeatherCard extends EntityCardBase {
       const sec = cfg.sections[Number(el.dataset.sec)];
       if (
         (sec?.kind === "trend" || sec?.kind === "forecast") &&
-        drawn(el, sec.mode, sec.kind === "trend" ? el.querySelector<HTMLElement>(".trend") : null)
+        drawn(
+          el,
+          sec.mode,
+          sec.count,
+          sec.kind === "trend" ? el.querySelector<HTMLElement>(".trend") : null,
+        )
       )
         return;
       if (sec?.kind === "trend")
@@ -340,8 +354,9 @@ export class WeatherCard extends EntityCardBase {
           el,
           cfg,
           sec,
-          sec.mode === "twice_daily" ? twiceDaily : hourly,
+          hourly,
           sec.mode === "daily" ? this._days(sec.count) : undefined,
+          twiceDaily,
         );
       else if (sec?.kind === "forecast")
         drawForecast(

@@ -1539,13 +1539,16 @@ const fcCache = new Map<string, ForecastEntry[]>();
 // the demo forecast of weather.home (and of a copy the tests make of it): rain this evening
 // (3.6 mm from 20:00), a wet day mid-week, otherwise the temperature curve of the outdoor sensor;
 // deterministic for a given hour. The twice-daily forecast is the daily one as a day period from
-// 06:00 with the high and a night period from 18:00 with the low, as NWS sends them.
+// 06:00 with the high and a night period from 18:00 with the low, as NWS sends them, the day's
+// rain split between the two.
 function forecast(id: string, type: WeatherForecastType): ForecastEntry[] | null {
   if (!id.startsWith("weather.") || !states[id]) return null;
   if (type === "twice_daily")
     return (forecast(id, "daily") ?? []).flatMap((d) => {
       const noon = Date.parse(d.datetime);
       const { templow, ...day } = d;
+      if (typeof d.precipitation === "number")
+        day.precipitation = Math.round(d.precipitation * 5) / 10;
       return [
         { ...day, datetime: iso(noon - 6 * HOUR), is_daytime: true },
         {

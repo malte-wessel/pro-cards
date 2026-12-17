@@ -11,7 +11,6 @@ import {
   type RenderCtx,
 } from "../../shared/entity/model.ts";
 import { fmtTime, timeZoneOf } from "../../shared/format.ts";
-import { zonedParts } from "../../shared/calendar.ts";
 import type { ForecastEntry } from "../../shared/ha.ts";
 import { t } from "../../shared/i18n.ts";
 import {
@@ -28,6 +27,8 @@ import {
   forecastPoints,
   hourlyWindow,
   hoursIn,
+  nightAtMiddle,
+  periodsFrom,
   timeOf,
   type Day,
 } from "../../shared/weather/forecast.ts";
@@ -167,9 +168,9 @@ export const drawTrendSection = (
   el: HTMLElement,
   cfg: WeatherConfig,
   sec: TrendSection,
-  // the hourly forecast, or the twice-daily one for a twice-daily trend
-  entriesFc: ForecastEntry[] | null | undefined,
+  hourly: ForecastEntry[] | null | undefined,
   days: Day[] | null | undefined,
+  twiceDaily?: ForecastEntry[] | null,
 ) => {
   const chart = el.querySelector<ForecastTrendEl>(".trend"),
     legend = el.querySelector<HTMLElement>(".legend");
@@ -208,6 +209,11 @@ export const drawTrendSection = (
         : null;
     return [c, cl, label].filter(Boolean).join(" · ") || null;
   };
+  // the head of an hourly or twice-daily point: its entry's condition and temperature
+  const entryHead = (entries: ForecastEntry[]) => (tt: number) => {
+    const e = entries.find((x) => timeOf(x) === tt);
+    return e ? condLabel(e.condition, e.temperature) : null;
+  };
   let series: TrendSeries[],
     t0: number,
     t1: number,
@@ -215,54 +221,32 @@ export const drawTrendSection = (
     timeFmt: ((t: number) => string) | undefined;
   if (sec.mode === "hourly") {
     const w = hourlyWindow(ctx.now, sec.count);
-    const entries = hoursIn(entriesFc, w.t0, w.t1);
-    loading = entriesFc === undefined;
+    const entries = hoursIn(hourly, w.t0, w.t1);
+    loading = hourly === undefined;
     series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
     t0 = w.t0;
     // the window spans the points themselves: the first hour at the left edge, the last at the right
     t1 = entries.length ? Math.max(timeOf(entries[entries.length - 1]), t0 + 3600e3) : w.t1;
-    chart._head = (tt) => {
-      const e = entries.find((x) => timeOf(x) === tt);
-      return e ? condLabel(e.condition, e.temperature) : null;
-    };
+    chart._head = entryHead(entries);
   } else if (sec.mode === "twice_daily") {
-    // the periods from the one under way (a period starts at its stamp and runs to the next),
-    // a day's and a night's for each of `count` days
-    // a night's temperature is its low: `templow` where the integration sends one (SMHI sends a
-    // period's high and low, Met Office a range), else `temperature` (NWS, Google), as the daily
-    // trend reads a night (daysOf)
-    const sorted = (entriesFc || [])
-      .map((e) =>
-        e.is_daytime === false && typeof e.templow === "number"
-          ? { ...e, temperature: e.templow }
-          : e,
-      )
-      .sort((a, b) => timeOf(a) - timeOf(b));
-    let first = 0;
-    while (first + 1 < sorted.length && timeOf(sorted[first + 1]) <= ctx.now) first++;
-    const entries = sorted.slice(first, first + 2 * sec.count);
-    loading = entriesFc === undefined;
+    // the periods from the one under way, a day's and a night's for each of `count` days
+    const zone = timeZoneOf(ctx.hass);
+    const entries = twiceDaily ? periodsFrom(twiceDaily, ctx.now, sec.count, zone) : [];
+    loading = twiceDaily === undefined;
     series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
     t0 = entries.length ? timeOf(entries[0]) : ctx.now;
     t1 = entries.length > 1 ? timeOf(entries[entries.length - 1]) : t0 + DAY;
-    // a period by its name, as the integration's own forecast says it ("Monday", "Monday night"),
-    // not its start: a stamp is when the period begins, not when its high or low comes. A night
-    // that starts after midnight (SMHI stamps it 00:00) is the evening before's
-    const zone = timeZoneOf(ctx.hass);
+    // a period by its name and date, as the integration's own forecast says it ("Monday",
+    // "Monday night"), not its start: a stamp is when the period begins, or its middle
+    // (nightAtMiddle: such a night is the evening before's), not when its high or low comes
     timeFmt = (tt) => {
       const e = entries.find((x) => timeOf(x) === tt);
-      if (e?.is_daytime !== false)
-        return fmtTime(ctx.hass, tt, { weekday: "long", timeZone: zone });
-      const day = fmtTime(ctx.hass, zonedParts(tt, zone).h < 12 ? tt - DAY / 2 : tt, {
-        weekday: "long",
-        timeZone: zone,
-      });
-      return t(ctx.hass, "weather.night_of", { day });
+      const at = e && nightAtMiddle(e, zone) ? tt - DAY / 2 : tt;
+      const date = fmtTime(ctx.hass, at, { day: "numeric", month: "short", timeZone: zone });
+      const day = fmtTime(ctx.hass, at, { weekday: "long", timeZone: zone });
+      return `${e?.is_daytime === false ? t(ctx.hass, "weather.night_of", { day }) : day}, ${date}`;
     };
-    chart._head = (tt) => {
-      const e = entries.find((x) => timeOf(x) === tt);
-      return e ? condLabel(e.condition, e.temperature) : null;
-    };
+    chart._head = entryHead(entries);
   } else {
     const list = (days || []).slice(0, sec.count);
     loading = days === undefined;
