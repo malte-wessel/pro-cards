@@ -673,6 +673,24 @@ const CASES = {
       },
     ],
   },
+  "wc-trend-twice-daily": {
+    type: "custom:weather-card-pro",
+    entity: "weather.home",
+    temperature_rules: [
+      { below: 12, color: "blue", status: "Cool" },
+      { above: 12, color: "amber", status: "Warm" },
+    ],
+    sections: [
+      {
+        type: "trend",
+        mode: "twice_daily",
+        days: 7,
+        show: ["temperature", "probability"],
+        layout: "lanes",
+        y_axis: true,
+      },
+    ],
+  },
   "wc-forecast": {
     type: "custom:weather-card-pro",
     entity: "weather.home",

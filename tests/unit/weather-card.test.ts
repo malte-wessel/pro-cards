@@ -20,6 +20,7 @@ import { conditionIcon, conditionText, isNight } from "../../src/shared/weather/
 import {
   dailyRange,
   dailyTypeOf,
+  periodsFrom,
   daysOf,
   forecastPoints,
   hourlyWindow,
@@ -75,10 +76,10 @@ describe("weather-card config", () => {
       { below: 5, color: "indigo", label: "Cold" },
     ]);
     // the tile shows no forecast, the hero does
-    expect(wantedForecasts(c)).toEqual({ hourly: false, daily: false });
+    expect(wantedForecasts(c)).toEqual({ hourly: false, daily: false, twiceDaily: false });
     expect(
       wantedForecasts(normalizeWeatherCardConfig({ entity: W, sections: [{ type: "hero" }] })),
-    ).toEqual({ hourly: false, daily: true });
+    ).toEqual({ hourly: false, daily: true, twiceDaily: false });
     expect(normalizeWeatherCardConfig({ entity: W, title: "x" })).toMatchObject({
       layout: "tile",
       hasHeader: true,
@@ -253,7 +254,7 @@ describe("weather-card config", () => {
       tempIdx: 6,
     });
     expect(c.entities[5].rules).toMatchObject([{ state: "rainy", icon: "mdi:umbrella" }]);
-    expect(wantedForecasts(c)).toEqual({ hourly: true, daily: true });
+    expect(wantedForecasts(c)).toEqual({ hourly: true, daily: true, twiceDaily: false });
     expect(() =>
       normalizeWeatherCardConfig({ entity: W, sections: [{ type: "forecast", mode: "weekly" }] }),
     ).toThrow(/mode must be one of hourly \| daily/);
@@ -329,7 +330,7 @@ describe("weather-card config", () => {
       ],
       tempIdx: 6,
     });
-    expect(wantedForecasts(c)).toEqual({ hourly: true, daily: true });
+    expect(wantedForecasts(c)).toEqual({ hourly: true, daily: true, twiceDaily: false });
     expect(() =>
       normalizeWeatherCardConfig({ entity: W, sections: [{ type: "trend", layout: "stack" }] }),
     ).toThrow(/layout must be one of auto \| overlay \| lanes/);
@@ -632,6 +633,212 @@ describe("the daily trend", async () => {
     expect(pts.map((p) => new Date(p.t).getHours())).toEqual([0, 0, 0, 0]);
     // the Monday after the change is Monday's: rain
     expect(chart._head!(pts[2].t)).toMatch(/Rain/);
+  });
+});
+
+describe("the twice-daily trend", async () => {
+  const { buildTrend, drawTrendSection } = await import("../../src/weather/render/trend.ts");
+  type Ctx = Parameters<typeof drawTrendSection>[0];
+  type Chart = HTMLElement & {
+    _spec?: { series: { pts: { t: number; v: number }[] }[] };
+    _head?: (t: number) => string | null;
+  };
+  // NWS: a day period from 06:00 with the high, a night period from 18:00 with the low
+  const period = (d: number, day: boolean, temperature: number): ForecastEntry => ({
+    datetime: new Date(2026, 11, d, day ? 6 : 18).toISOString(),
+    condition: day ? "sunny" : "rainy",
+    temperature,
+    precipitation_probability: day ? 10 : 70,
+    is_daytime: day,
+  });
+  const fc = [
+    period(14, false, 31),
+    period(15, true, 48),
+    period(15, false, 29),
+    period(16, true, 45),
+    period(16, false, 27),
+    period(17, true, 52),
+    period(17, false, 40),
+  ];
+  const cfgOf = (days: number) =>
+    normalizeWeatherCardConfig({
+      entity: W,
+      sections: [
+        { type: "trend", mode: "twice_daily", days, show: ["temperature", "probability"] },
+      ],
+    });
+
+  it("parses on a trend only, and asks for the twice-daily forecast", () => {
+    const c = cfgOf(2);
+    expect(c.sections[0]).toMatchObject({ kind: "trend", mode: "twice_daily", count: 2 });
+    expect(wantedForecasts(c)).toEqual({ hourly: false, daily: false, twiceDaily: true });
+    expect(() =>
+      normalizeWeatherCardConfig({
+        entity: W,
+        sections: [{ type: "forecast", mode: "twice_daily" }],
+      }),
+    ).toThrow("mode must be one of hourly | daily");
+  });
+
+  it("plots the periods in order as one temperature line, from the one under way", () => {
+    const c = cfgOf(2);
+    const sec = c.sections[0] as Parameters<typeof drawTrendSection>[3];
+    const h = hass({ [W]: st({ temperature: 40, supported_features: 6 }) });
+    // Tuesday 10:00: Monday night is over, Tuesday's day period is under way
+    const now = new Date(2026, 11, 15, 10).getTime();
+    const ctx = { hass: h, tplResult: new Map(), now } as unknown as Ctx;
+    const el = buildTrend(ctx, sec);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, fc);
+    const chart = el.querySelector<Chart>(".trend")!;
+    const [temp, prob] = chart._spec!.series;
+    // two days: four periods, high, low, high, low
+    expect(chart._spec!.series).toHaveLength(2);
+    expect(temp.pts.map((p) => p.v)).toEqual([48, 29, 45, 27]);
+    expect(prob.pts.map((p) => p.v)).toEqual([10, 70, 10, 70]);
+    expect(temp.pts.map((p) => new Date(p.t).getHours())).toEqual([6, 18, 6, 18]);
+    expect(chart._head!(temp.pts[1].t)).toMatch(/Rain/);
+    // the pointer names the periods and their dates, not the hour they start
+    const spec = chart._spec as unknown as { timeFmt: (t: number) => string };
+    expect(temp.pts.map((p) => spec.timeFmt(p.t))).toEqual([
+      "Tuesday, Dec 15",
+      "Tuesday night, Dec 15",
+      "Wednesday, Dec 16",
+      "Wednesday night, Dec 16",
+    ]);
+  });
+
+  it("starts with the first period when none has begun, and says when there is none", () => {
+    const c = cfgOf(1);
+    const sec = c.sections[0] as Parameters<typeof drawTrendSection>[3];
+    const h = hass({ [W]: st({ temperature: 40 }) });
+    const ctx = {
+      hass: h,
+      tplResult: new Map(),
+      now: new Date(2026, 11, 14, 12).getTime(),
+    } as unknown as Ctx;
+    const el = buildTrend(ctx, sec);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, fc);
+    const temp = el.querySelector<Chart>(".trend")!._spec!.series[0];
+    expect(temp.pts.map((p) => p.v)).toEqual([31, 48]);
+    const none = buildTrend(ctx, sec);
+    drawTrendSection(ctx, none, c, sec, undefined, undefined, null);
+    expect(none.querySelector<HTMLElement>(".trend")!.style.display).toBe("none");
+    expect(none.textContent).toMatch(/forecast/i);
+  });
+
+  it("reads a night's low from templow, where the integration sends a period's high and low", () => {
+    // SMHI: every period has its high as temperature and its low as templow
+    const smhi: ForecastEntry[] = [15, 16, 17].flatMap((d) => [
+      {
+        datetime: new Date(2026, 11, d, 12).toISOString(),
+        temperature: 8,
+        templow: 4,
+        is_daytime: true,
+      },
+      {
+        datetime: new Date(2026, 11, d + 1, 0).toISOString(),
+        temperature: 5,
+        templow: -2,
+        is_daytime: false,
+      },
+    ]);
+    const c = cfgOf(7);
+    const sec = c.sections[0] as Parameters<typeof drawTrendSection>[3];
+    const h = hass({ [W]: st({ temperature: 6 }) });
+    const ctx = {
+      hass: h,
+      tplResult: new Map(),
+      now: new Date(2026, 11, 15, 9).getTime(),
+    } as unknown as Ctx;
+    const el = buildTrend(ctx, sec);
+    drawTrendSection(ctx, el, c, sec, undefined, undefined, smhi);
+    const temp = el.querySelector<Chart>(".trend")!._spec!.series[0];
+    // three days where seven were asked for: as far as the forecast goes
+    expect(temp.pts.map((p) => p.v)).toEqual([8, -2, 8, -2, 8, -2]);
+    // a night stamped at midnight is the evening before's
+    const spec = el.querySelector<Chart>(".trend")!._spec as unknown as {
+      timeFmt: (t: number) => string;
+    };
+    expect(spec.timeFmt(temp.pts[1].t)).toBe("Tuesday night, Dec 15");
+  });
+
+  describe("the period under way", () => {
+    const tz = "UTC";
+    const utc = (d: number, h: number, mi = 0) => Date.UTC(2026, 11, d, h, mi);
+    const p = (at: number, day: boolean): ForecastEntry => ({
+      datetime: new Date(at).toISOString(),
+      temperature: day ? 8 : 2,
+      is_daytime: day,
+    });
+
+    it("begins at its stamp, at any minute", () => {
+      // Xiaomi: a day from sunrise, a night from sunset
+      const xiaomi = [p(utc(15, 7, 52), true), p(utc(15, 16, 47), false), p(utc(16, 7, 53), true)];
+      expect(periodsFrom(xiaomi, utc(15, 16, 46), 1, tz)[0].datetime).toBe(xiaomi[0].datetime);
+      expect(periodsFrom(xiaomi, utc(15, 16, 47), 1, tz)[0].datetime).toBe(xiaomi[1].datetime);
+    });
+
+    it("runs from halfway to the stamp before where the stamps are the periods' middles", () => {
+      // SMHI: days at noon, nights at midnight; at 09:00 the day is under way, not last night
+      const smhi = [p(utc(15, 0), false), p(utc(15, 12), true), p(utc(16, 0), false)];
+      expect(periodsFrom(smhi, utc(15, 5, 59), 1, tz)[0].datetime).toBe(smhi[0].datetime);
+      expect(periodsFrom(smhi, utc(15, 9), 1, tz)[0].datetime).toBe(smhi[1].datetime);
+      expect(periodsFrom(smhi, utc(15, 18), 1, tz)[0].datetime).toBe(smhi[2].datetime);
+    });
+  });
+
+  it("is offered by the trend's editor, not the forecast's", () => {
+    const trend = { type: "trend", mode: "twice_daily", days: 5 };
+    expect(sectionToForm(trend).mode).toBe("twice_daily");
+    expect(sectionFromForm(sectionToForm(trend), trend)).toEqual(trend);
+    expect(sectionToForm({ type: "forecast", mode: "twice_daily" }).mode).toBe("daily");
+    const modes = (kind: string) => {
+      const f = sectionSchema(undefined, { kind, mode: "daily" }).flatMap((x) =>
+        "schema" in x ? (x.schema as HaFormSchema[]) : [x],
+      );
+      const m = f.find((x) => x.name === "mode") as
+        { selector: { select: { options: { value: string }[] } } } | undefined;
+      return m?.selector.select.options.map((o) => o.value);
+    };
+    expect(modes("trend")).toEqual(["daily", "twice_daily", "hourly"]);
+    expect(modes("forecast")).toEqual(["daily", "hourly"]);
+  });
+
+  it("subscribes to the twice-daily forecast beside the daily one", async () => {
+    const { snapshot } = await import("../../docs/.vitepress/theme/ha-shim/hass.ts");
+    const asked: string[] = [];
+    const base = snapshot();
+    const h = {
+      ...base,
+      states: {
+        ...base.states,
+        [W]: {
+          ...base.states[W],
+          attributes: { ...base.states[W].attributes, supported_features: 7 },
+        },
+      },
+      connection: {
+        subscribeMessage: async (
+          cb: (m: unknown) => void,
+          msg: { type: string; forecast_type?: string },
+        ) => {
+          if (msg.type === "weather/subscribe_forecast") asked.push(msg.forecast_type!);
+          return () => {};
+        },
+      },
+    } as unknown as HomeAssistant;
+    const el = new WeatherCard();
+    try {
+      el.setConfig({
+        entity: W,
+        sections: [{ type: "hero" }, { type: "trend", mode: "twice_daily" }],
+      });
+      document.body.appendChild(el);
+      el.hass = h;
+      expect(asked.sort()).toEqual(["daily", "twice_daily"]);
+    } finally {
+      el.remove();
+    }
   });
 });
 

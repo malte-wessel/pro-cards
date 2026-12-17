@@ -166,7 +166,11 @@ const now = Date.now();
 const forecasts: Record<string, unknown> = {};
 for (const id of Object.keys(world.states))
   if (id.startsWith("weather.") && !taken.has(id))
-    forecasts[id] = { daily: world.forecast(id, "daily"), hourly: world.forecast(id, "hourly") };
+    forecasts[id] = {
+      daily: world.forecast(id, "daily"),
+      hourly: world.forecast(id, "hourly"),
+      twice_daily: world.forecast(id, "twice_daily"),
+    };
 const first = Math.floor(now / HOUR) * HOUR - PAST_DAYS * DAY;
 const hours = (PAST_DAYS + AHEAD_DAYS) * 24;
 const meters = Object.fromEntries(

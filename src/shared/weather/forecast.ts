@@ -1,6 +1,7 @@
 // Forecast helpers (pure): feature checks, windows, series for the plots and per-day summaries.
 import type { ForecastEntry, HassEntity, WeatherForecastType } from "../ha.ts";
 import type { Point } from "../history.ts";
+import { zonedParts } from "../calendar.ts";
 import { WEATHER_FEATURE } from "./constants.ts";
 
 export const supportsForecast = (st: HassEntity | undefined, type: WeatherForecastType) =>
@@ -53,6 +54,44 @@ export const hoursIn = (fc: readonly ForecastEntry[] | null | undefined, t0: num
       return t >= t0 && t < t1;
     })
     .sort((a, b) => timeOf(a) - timeOf(b));
+
+// a night period stamped before noon is stamped at its middle (SMHI, Met Office: noon and
+// midnight), not at its start (NWS, Google, Xiaomi: the morning and the evening), and is the
+// night of the evening before
+export const nightAtMiddle = (e: ForecastEntry, tz: string) =>
+  e.is_daytime === false && zonedParts(timeOf(e), tz).h < 12;
+
+// the periods of a twice-daily forecast from the one under way, `days` days of a day and a night
+// each. A period runs from its start to the next one's: its stamp, or, where the forecast stamps
+// its periods' middles, halfway from the stamp before. A night's temperature is its low:
+// `templow` where the integration sends one (SMHI sends a period's high and low, Met Office a
+// range), else `temperature` (NWS, Google), as daysOf reads a night.
+export const periodsFrom = (
+  fc: readonly ForecastEntry[],
+  now: number,
+  days: number,
+  tz: string,
+): ForecastEntry[] => {
+  const sorted = fc
+    .filter((e) => Number.isFinite(timeOf(e)))
+    .map((e) =>
+      e.is_daytime === false && typeof e.templow === "number"
+        ? { ...e, temperature: e.templow }
+        : e,
+    )
+    .sort((a, b) => timeOf(a) - timeOf(b));
+  const middles = sorted.some((e) => nightAtMiddle(e, tz));
+  const startOf = (i: number) => {
+    const at = timeOf(sorted[i]);
+    if (!middles) return at;
+    // the first period: as far before its stamp as the next one is after it
+    const before = i > 0 ? timeOf(sorted[i - 1]) : 2 * at - timeOf(sorted[i + 1] ?? sorted[i]);
+    return (before + at) / 2;
+  };
+  let first = 0;
+  while (first + 1 < sorted.length && startOf(first + 1) <= now) first++;
+  return sorted.slice(first, first + 2 * days);
+};
 
 export interface Day {
   t: number;

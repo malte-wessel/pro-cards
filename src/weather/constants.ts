@@ -15,6 +15,9 @@ export const SECTION_TYPES = [
 export const GROUP_TYPES = ["row", "list", "table", "grid", "column"] as const;
 export const FORECAST_MODES = ["hourly", "daily"] as const;
 export type ForecastMode = (typeof FORECAST_MODES)[number];
+// a trend may also plot a twice-daily forecast's periods as they come, a day's and a night's each
+export const TREND_MODES = ["hourly", "daily", "twice_daily"] as const;
+export type TrendMode = (typeof TREND_MODES)[number];
 export const FORECAST_LAYOUTS = ["vertical", "horizontal"] as const;
 export type ForecastLayout = (typeof FORECAST_LAYOUTS)[number];
 // the quantities of a trend section (the lines) and the rain figures of a forecast section

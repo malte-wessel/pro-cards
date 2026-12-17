@@ -6,6 +6,7 @@ _Beta_
 
 ### What's new
 
+- **Weather card**: a `trend` section with `mode: twice_daily` plots a twice-daily forecast's day and night periods as they come, so the temperature is one line running high, low, high, low, as the National Weather Service sends it. [Trend](https://malte-wessel.github.io/pro-cards/cards/weather-card#trend)
 - **`variant: tinted` on a hold**, as on the switch beside it.
 - **A room's `color`** on the power and energy flow cards colours its icon; the editor's field for it now works.
 - **`summary: false`** on the power and energy flow cards leaves out the line above the tree.

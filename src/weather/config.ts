@@ -34,11 +34,13 @@ import {
   RAIN_FIGURES,
   SECTION_TYPES,
   TREND_LAYOUTS,
+  TREND_MODES,
   type ForecastLayout,
   type ForecastMode,
   type Quantity,
   type RainFigure,
   type TrendLayoutOption,
+  type TrendMode,
 } from "./constants.ts";
 import { normalizeHeaderBadges } from "../shared/kinds/badge.ts";
 import { warnDeprecatedKey } from "../shared/card.ts";
@@ -118,8 +120,8 @@ export type WeatherSection = SectionBase &
       } & SectionItems)
     | ({
         kind: "trend";
-        mode: ForecastMode;
-        count: number;
+        mode: TrendMode;
+        count: number; // hours, or days (twice daily: a day's and a night's period each)
         show: TrendEntry[];
         layout: TrendLayoutOption;
         xAxis: boolean;
@@ -191,13 +193,17 @@ const rainFigures = (v: unknown): RainFigure[] => {
   if (!Array.isArray(v)) return [...DEFAULTS.rainFigures];
   return [...new Set(v.filter((x): x is RainFigure => oneOf(RAIN_FIGURES, x)))];
 };
-const modeOf = (sec: RawWeatherSection, label: string): ForecastMode => {
+const modeOf = <M extends string>(
+  sec: RawWeatherSection,
+  label: string,
+  modes: readonly M[],
+): M => {
   const mode = sec.mode ?? "daily";
-  if (!oneOf(FORECAST_MODES, mode))
-    throw new Error(`${CARD_TYPE}: ${label}.mode must be one of ${FORECAST_MODES.join(" | ")}`);
+  if (!oneOf(modes, mode))
+    throw new Error(`${CARD_TYPE}: ${label}.mode must be one of ${modes.join(" | ")}`);
   return mode;
 };
-const countOf = (sec: RawWeatherSection, mode: ForecastMode) =>
+const countOf = (sec: RawWeatherSection, mode: TrendMode) =>
   mode === "hourly"
     ? clampInt(sec.hours, DEFAULTS.hours, 1, DEFAULTS.maxHours)
     : clampInt(sec.days, DEFAULTS.days, 1, DEFAULTS.maxDays);
@@ -403,7 +409,7 @@ export const normalizeWeatherCardConfig = (input: unknown): WeatherConfig => {
       groups.push(r.group);
       sections.push({ visibility, kind: "entities", group: r.group, title });
     } else if (type === "forecast") {
-      const mode = modeOf(sec, label);
+      const mode = modeOf(sec, label, FORECAST_MODES);
       const layout = sec.layout ?? DEFAULTS.forecastLayout;
       if (!oneOf(FORECAST_LAYOUTS, layout))
         throw new Error(
@@ -422,7 +428,7 @@ export const normalizeWeatherCardConfig = (input: unknown): WeatherConfig => {
         ...sectionItems(sec, label),
       });
     } else {
-      const mode = modeOf(sec, label);
+      const mode = modeOf(sec, label, TREND_MODES);
       const layout = sec.layout ?? "auto";
       if (!oneOf(TREND_LAYOUTS, layout))
         throw new Error(
@@ -509,5 +515,6 @@ export const wantedForecasts = (cfg: WeatherConfig) => {
   return {
     hourly: modes.includes("hourly"),
     daily: cfg.sections.some((s) => s.kind === "hero") || modes.includes("daily"),
+    twiceDaily: modes.includes("twice_daily"),
   };
 };

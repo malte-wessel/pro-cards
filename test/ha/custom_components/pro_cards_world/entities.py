@@ -886,6 +886,8 @@ class WorldWeather(World, WeatherEntity):
             f |= WeatherEntityFeature.FORECAST_DAILY
         if self._forecasts.get("hourly"):
             f |= WeatherEntityFeature.FORECAST_HOURLY
+        if self._forecasts.get("twice_daily"):
+            f |= WeatherEntityFeature.FORECAST_TWICE_DAILY
         self._attr_supported_features = f
         self._attr_attribution = a.get("attribution")
         self._attr_native_temperature_unit = a.get("temperature_unit")
@@ -944,6 +946,7 @@ class WorldWeather(World, WeatherEntity):
                     native_wind_speed=e.get("wind_speed"),
                     wind_bearing=e.get("wind_bearing"),
                     cloud_coverage=e.get("cloud_coverage"),
+                    is_daytime=e.get("is_daytime"),
                 )
             )
         return out
@@ -953,6 +956,9 @@ class WorldWeather(World, WeatherEntity):
 
     async def async_forecast_hourly(self) -> list[Forecast] | None:
         return self._shifted("hourly", HOUR)
+
+    async def async_forecast_twice_daily(self) -> list[Forecast] | None:
+        return self._shifted("twice_daily", 24 * HOUR)
 
 
 class WorldHumidifier(World, HumidifierEntity):

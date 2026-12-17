@@ -1,5 +1,6 @@
 // The trend section: the multi trend plot of the forecast, one line per quantity over the next
-// hours, or over the next days (the temperature as high and low).
+// hours, over the next days (the temperature as high and low), or over the next days' day and
+// night periods (the temperature one line, each period's at its own time).
 import { cssColor } from "../../shared/color.ts";
 import { resolveLook } from "../../shared/entity/look.ts";
 import {
@@ -9,7 +10,7 @@ import {
   unitOf,
   type RenderCtx,
 } from "../../shared/entity/model.ts";
-import { fmtTime } from "../../shared/format.ts";
+import { fmtTime, timeZoneOf } from "../../shared/format.ts";
 import type { ForecastEntry } from "../../shared/ha.ts";
 import { t } from "../../shared/i18n.ts";
 import {
@@ -26,6 +27,8 @@ import {
   forecastPoints,
   hourlyWindow,
   hoursIn,
+  nightAtMiddle,
+  periodsFrom,
   timeOf,
   type Day,
 } from "../../shared/weather/forecast.ts";
@@ -93,8 +96,8 @@ export const buildTrend = (ctx: RenderCtx, sec: TrendSection) => {
   return el;
 };
 
-// the series of an hourly trend: one per quantity, points on the hours
-const hourlySeries = (
+// the series of an hourly or twice-daily trend: one per quantity, points at the entries' times
+const entrySeries = (
   ctx: RenderCtx,
   cfg: WeatherConfig,
   sec: TrendSection,
@@ -167,6 +170,7 @@ export const drawTrendSection = (
   sec: TrendSection,
   hourly: ForecastEntry[] | null | undefined,
   days: Day[] | null | undefined,
+  twiceDaily?: ForecastEntry[] | null,
 ) => {
   const chart = el.querySelector<ForecastTrendEl>(".trend"),
     legend = el.querySelector<HTMLElement>(".legend");
@@ -205,6 +209,11 @@ export const drawTrendSection = (
         : null;
     return [c, cl, label].filter(Boolean).join(" · ") || null;
   };
+  // the head of an hourly or twice-daily point: its entry's condition and temperature
+  const entryHead = (entries: ForecastEntry[]) => (tt: number) => {
+    const e = entries.find((x) => timeOf(x) === tt);
+    return e ? condLabel(e.condition, e.temperature) : null;
+  };
   let series: TrendSeries[],
     t0: number,
     t1: number,
@@ -214,14 +223,30 @@ export const drawTrendSection = (
     const w = hourlyWindow(ctx.now, sec.count);
     const entries = hoursIn(hourly, w.t0, w.t1);
     loading = hourly === undefined;
-    series = entries.length ? hourlySeries(ctx, cfg, sec, entries) : [];
+    series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
     t0 = w.t0;
     // the window spans the points themselves: the first hour at the left edge, the last at the right
     t1 = entries.length ? Math.max(timeOf(entries[entries.length - 1]), t0 + 3600e3) : w.t1;
-    chart._head = (tt) => {
+    chart._head = entryHead(entries);
+  } else if (sec.mode === "twice_daily") {
+    // the periods from the one under way, a day's and a night's for each of `count` days
+    const zone = timeZoneOf(ctx.hass);
+    const entries = twiceDaily ? periodsFrom(twiceDaily, ctx.now, sec.count, zone) : [];
+    loading = twiceDaily === undefined;
+    series = entries.length ? entrySeries(ctx, cfg, sec, entries) : [];
+    t0 = entries.length ? timeOf(entries[0]) : ctx.now;
+    t1 = entries.length > 1 ? timeOf(entries[entries.length - 1]) : t0 + DAY;
+    // a period by its name and date, as the integration's own forecast says it ("Monday",
+    // "Monday night"), not its start: a stamp is when the period begins, or its middle
+    // (nightAtMiddle: such a night is the evening before's), not when its high or low comes
+    timeFmt = (tt) => {
       const e = entries.find((x) => timeOf(x) === tt);
-      return e ? condLabel(e.condition, e.temperature) : null;
+      const at = e && nightAtMiddle(e, zone) ? tt - DAY / 2 : tt;
+      const date = fmtTime(ctx.hass, at, { day: "numeric", month: "short", timeZone: zone });
+      const day = fmtTime(ctx.hass, at, { weekday: "long", timeZone: zone });
+      return `${e?.is_daytime === false ? t(ctx.hass, "weather.night_of", { day }) : day}, ${date}`;
     };
+    chart._head = entryHead(entries);
   } else {
     const list = (days || []).slice(0, sec.count);
     loading = days === undefined;
