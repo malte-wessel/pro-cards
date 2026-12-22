@@ -87,6 +87,47 @@ test.describe("layout-card-pro", () => {
     expect(a.w).toBeLessThan(220);
   });
 
+  // Home Assistant keeps the views: the card comes back to the page as it left, while the view
+  // around it may still be narrower for a moment than it ends up (#99)
+  for (const [how, transient] of [
+    [
+      "put back into a view still narrow for a frame",
+      // the frame's callback lays the card out narrow; the view widens before the observers run
+      () => {
+        const { root } = window.pc;
+        const el = window.pc.card(0);
+        const parent = el.parentElement!;
+        el.remove();
+        root.style.width = "300px";
+        parent.appendChild(el);
+        requestAnimationFrame(() => (root.style.width = "1000px"));
+      },
+    ],
+    [
+      "laid out while the view was narrow, its observer none the wiser",
+      async () => {
+        const { root } = window.pc;
+        root.style.width = "300px";
+        await window.pc.card(0).getCardSize!();
+        root.style.width = "1000px";
+      },
+    ],
+  ] as const)
+    test(`fits its columns again when ${how}`, async ({ page }) => {
+      const cards = [ec(T), ec(H), ec(K), ec(P), ec(T)];
+      for (const layout of ["grid", "masonry"]) {
+        const cfg = { type: LC, layout, columns: 5, min_column_width: 150, gap: 8, cards };
+        // (a live clock: a faked one's animation frames are not the browser's)
+        await mount(page, cfg, { width: 1000, liveClock: true });
+        await page.waitForTimeout(150);
+        const columns = async () => new Set((await items(page)).map((b) => b.x)).size;
+        expect(await columns()).toBe(5);
+        await page.evaluate(transient);
+        await page.waitForTimeout(200);
+        expect(await columns(), layout).toBe(5);
+      }
+    });
+
   test("spans and masonry take the fitted columns; a breakpoint switches it off", async ({
     page,
   }) => {

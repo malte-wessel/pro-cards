@@ -176,7 +176,7 @@ export class SwipeCard extends CardsBase {
     const deps = [
       ...Object.values(o),
       this._strip,
-      this._width,
+      this._laidOut,
       this._hass?.themes,
       langOf(this._hass),
       ...shown,

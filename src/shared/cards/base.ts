@@ -47,7 +47,9 @@ export abstract class CardsBase extends HTMLElement {
   _root?: HTMLElement;
   _body?: HTMLElement;
   _note?: HTMLElement;
-  _width = 0;
+  _width = 0; // the width last observed
+  _laidOut = 0; // the width there was at the last layout (see _relayout)
+  _retried = 0; // the unobserved width a relayout was last scheduled for
   _wasHidden = false; // the probe had no width since the last layout (see connectedCallback)
   _columns?: number; // the view columns the card spans now
   _selfHidden = false;
@@ -159,7 +161,8 @@ export abstract class CardsBase extends HTMLElement {
         this._wasHidden = true;
         return;
       }
-      if (this._wasHidden || Math.round(w) !== Math.round(this._width)) {
+      const at = Math.round(w);
+      if (this._wasHidden || at !== Math.round(this._width) || at !== Math.round(this._laidOut)) {
         this._wasHidden = false;
         this._width = w;
         this._relayout();
@@ -306,6 +309,22 @@ export abstract class CardsBase extends HTMLElement {
 
   _relayout() {
     if (!this._body || !this._root || !this._childConfigs()) return;
+    // A relayout may run while the view is narrower for a moment (Home Assistant puts a kept view
+    // back on the page before it knows its columns), and what the cards measure then is that
+    // width. The observer compares with it, else it would take the final width for the one laid
+    // out already. A width that comes and goes between two observations is not notified at all:
+    // one the observer has not seen is looked at again in the next frame (once per width: where
+    // the observer stays silent for good, the card must not lay itself out every frame).
+    const w = this._probe?.offsetWidth ?? 0;
+    if (w > 0) {
+      this._laidOut = w;
+      const at = Math.round(w);
+      if (!this._width || at === Math.round(this._width)) this._retried = 0;
+      else if (at !== this._retried) {
+        this._retried = at;
+        this._schedule();
+      }
+    }
     const shown = this._arrange(this._viewColumns());
     this._note!.hidden = !(this._failed || (this._preview && !this._kids.length));
     this._note!.textContent = this._failed
