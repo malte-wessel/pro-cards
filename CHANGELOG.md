@@ -2,7 +2,7 @@
 
 ## 3.4.0 – Flow colours
 
-_Beta_
+_2026-12-22_
 
 ### What's new
 
