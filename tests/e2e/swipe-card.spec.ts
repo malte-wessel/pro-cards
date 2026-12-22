@@ -266,6 +266,33 @@ test.describe("swipe-card-pro", () => {
     await expect.poll(() => dots(page)).toBe("○○●○");
   });
 
+  // as the layout card's (#99): the view narrower for a moment than it ends up
+  test("its dots lead to its cards after a card was hidden while the view was narrow", async ({
+    page,
+  }) => {
+    await mount(page, { type: SW, cards: ROOMS }, { width: 1000, liveClock: true });
+    await page.waitForTimeout(150);
+    expect(await dots(page)).toBe("●○○○");
+    await page.evaluate(async () => {
+      const { root } = window.pc;
+      const el = window.pc.card(0);
+      root.style.width = "300px";
+      el.shadowRoot!.querySelector<HTMLElement>("hui-card")!.style.display = "none";
+      await el.getCardSize!();
+      root.style.width = "1000px";
+    });
+    await page.waitForTimeout(200);
+    expect(await dots(page)).toBe("●○○");
+    await page.locator(".dot").nth(1).click();
+    await expect.poll(() => dots(page)).toBe("○●○");
+    await expect
+      .poll(async () => {
+        const s = await strip(page);
+        return Math.abs(s.items[2].x - s.x);
+      })
+      .toBeLessThanOrEqual(1);
+  });
+
   test("shows its dots again after Home Assistant hid it and it was laid out meanwhile", async ({
     page,
   }) => {
