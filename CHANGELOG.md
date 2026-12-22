@@ -24,6 +24,7 @@ _Beta_
 - A badge's pill grows with a theme's larger text instead of letting it run over its edge.
 - A plain badge without an icon shows its rule's or `color`'s colour on its value.
 - A badge's or a button's rule with `status` now says to write `value` instead.
+- **Layout and swipe cards** no longer stay at the wrong number of columns, or with dots that lead to the wrong place, after switching between views ([#99](https://github.com/malte-wessel/pro-cards/issues/99)).
 
 ## 3.3.0 – Schedules and pop-ups
 
