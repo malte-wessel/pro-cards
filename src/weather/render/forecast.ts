@@ -15,13 +15,7 @@ import { qs } from "../../shared/util.ts";
 import type { WeatherConfig, WeatherSection } from "../config.ts";
 import { rowNight } from "../../shared/weather/conditions.ts";
 import { conditionEl } from "../../shared/weather/icon.ts";
-import {
-  dailyRange,
-  entryDate,
-  hourStart,
-  isTodayEntry,
-  type ForecastRow,
-} from "../../shared/weather/forecast.ts";
+import { dailyRange, hourStart, isToday, type ForecastRow } from "../../shared/weather/forecast.ts";
 import { emptyEl, sectionShell, setTitle } from "./section.ts";
 
 export type ForecastSection = Extract<WeatherSection, { kind: "forecast" }>;
@@ -124,15 +118,14 @@ export const drawForecast = (
       parts.push(fmtNumber(ctx, precipEnt, r.precipitation, st));
     return parts.join(" · ");
   };
-  // a day under the date the forecast means (entryDate)
+  // a day by its date (daysOf)
   const label = (r: ForecastRow) =>
     daily
-      ? isTodayEntry(r.t, ctx.now)
+      ? isToday(r.t, ctx.now)
         ? t(ctx.hass, "weather.today")
-        : fmtTime(ctx.hass, entryDate(r.t), { weekday: "short" })
+        : fmtTime(ctx.hass, r.t, { weekday: "short" })
       : fmtTime(ctx.hass, r.t);
-  const isNow = (r: ForecastRow) =>
-    daily ? isTodayEntry(r.t, ctx.now) : r.t === hourStart(ctx.now);
+  const isNow = (r: ForecastRow) => (daily ? isToday(r.t, ctx.now) : r.t === hourStart(ctx.now));
   const span = range ? range.max - range.min : 1;
   const pct = (v: number) => `${(((v - (range?.min ?? 0)) / span) * 100).toFixed(1)}%`;
   const showRain = sec.show.length > 0;
@@ -151,7 +144,8 @@ export const drawForecast = (
         : `<div class="fname"></div><div class="ficon"></div>${showRain ? `<div class="rain"></div>` : ""}<div class="ftemp"></div>`;
       qs(row, ".fname").textContent = label(r);
       setCondition(row, r);
-      if (showRain) qs(row, ".rain").textContent = rainText(r);
+      // (the row's own child: the drawn icons' raindrops are `.rain` too)
+      if (showRain) qs(row, ":scope > .rain").textContent = rainText(r);
       if (daily) {
         qs(row, ".lo").textContent = deg(r.lo);
         qs(row, ".hi").textContent = deg(r.hi);
@@ -176,7 +170,7 @@ export const drawForecast = (
     qs(col, ".fname").textContent = label(r);
     setCondition(col, r);
     qs(col, ".hi").textContent = daily ? deg(r.hi) : temp(r.hi);
-    if (showRain) qs(col, ".rain").textContent = rainText(r);
+    if (showRain) qs(col, ":scope > .rain").textContent = rainText(r);
     if (daily) {
       qs(col, ".lo").textContent = deg(r.lo);
       const fill = qs<HTMLElement>(col, ".fill");

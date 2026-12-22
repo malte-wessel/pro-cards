@@ -24,6 +24,8 @@ _Beta_
 - A badge's pill grows with a theme's larger text instead of letting it run over its edge.
 - A plain badge without an icon shows its rule's or `color`'s colour on its value.
 - A badge's or a button's rule with `status` now says to write `value` instead.
+- **Weather card**: a forecast row shows its rain probability and amount with the default icons (Home Assistant's pictures) too, on days and hours with rain ([#96](https://github.com/malte-wessel/pro-cards/issues/96)).
+- **Weather card**: a twice-daily forecast's evening period counts as today where it starts at midnight UTC (19:00 in New York, 18:00 in Chicago), instead of taking tomorrow's name in the forecast rows and the daily trend; the high and low under the current temperature stay too ([#97](https://github.com/malte-wessel/pro-cards/issues/97)).
 
 ## 3.3.0 – Schedules and pop-ups
 
