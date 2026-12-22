@@ -517,10 +517,20 @@ describe("forecast", () => {
       }),
       entry(d0 + 24 * H, { temperature: 22, is_daytime: true }),
     ];
+    // a day at the midnight of its date, not at its stamp
+    const midnight = (d: number) => new Date(2026, 5, d).getTime();
     expect(daysOf(twice, "twice_daily", 5)).toEqual([
-      { t: d0, condition: "sunny", hi: 20, lo: 9, precipitation: 3, probability: 70, wind: null },
       {
-        t: d0 + 24 * H,
+        t: midnight(21),
+        condition: "sunny",
+        hi: 20,
+        lo: 9,
+        precipitation: 3,
+        probability: 70,
+        wind: null,
+      },
+      {
+        t: midnight(22),
         condition: null,
         hi: 22,
         lo: 22,
@@ -564,7 +574,7 @@ describe("weather forecast night icons", async () => {
 });
 
 describe("the date of a forecast day", async () => {
-  const { entryDate, isTodayEntry } = await import("../../src/shared/weather/forecast.ts");
+  const { entryDate, isToday } = await import("../../src/shared/weather/forecast.ts");
   it("reads a stamp at UTC midnight as that UTC date, any other as its local date", () => {
     // the unit tests run in Berlin: UTC midnight is 02:00 there, the same date either way;
     // the e2e tests check New York, where it is the evening before
@@ -575,8 +585,8 @@ describe("the date of a forecast day", async () => {
     expect(entryDate(new Date(2026, 5, 22).getTime()).getDate()).toBe(22);
     expect(entryDate(new Date(2026, 5, 22, 12).getTime()).getDate()).toBe(22);
     const now = new Date(2026, 5, 22, 10).getTime();
-    expect(isTodayEntry(Date.UTC(2026, 5, 22), now)).toBe(true);
-    expect(isTodayEntry(Date.UTC(2026, 5, 23), now)).toBe(false);
+    expect(isToday(entryDate(Date.UTC(2026, 5, 22)).getTime(), now)).toBe(true);
+    expect(isToday(entryDate(Date.UTC(2026, 5, 23)).getTime(), now)).toBe(false);
   });
   it("finds today's day while the forecast still starts with yesterday, and none older", async () => {
     const { todayOf } = await import("../../src/shared/weather/forecast.ts");

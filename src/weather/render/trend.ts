@@ -23,7 +23,6 @@ import type { TrendEntry, WeatherConfig, WeatherSection } from "../config.ts";
 import { conditionText } from "../../shared/weather/conditions.ts";
 import { QUANTITY_COLOR, type Quantity } from "../constants.ts";
 import {
-  entryDate,
   forecastPoints,
   hourlyWindow,
   hoursIn,
@@ -250,9 +249,9 @@ export const drawTrendSection = (
   } else {
     const list = (days || []).slice(0, sec.count);
     loading = days === undefined;
-    // each day at the local midnight of the date the forecast section names it by (entryDate):
+    // each day at the local midnight of its date, the one the forecast section names it by:
     // calendar days, a DST change makes one 23 or 25 hours long
-    const at = list.map((d) => entryDate(d.t).getTime());
+    const at = list.map((d) => d.t);
     t0 = at.length ? at[0] : ctx.now;
     t1 = at.length > 1 ? at[at.length - 1] : t0 + DAY;
     series = list.length ? dailySeries(ctx, cfg, sec, list, at) : [];

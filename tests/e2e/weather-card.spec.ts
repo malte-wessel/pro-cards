@@ -291,6 +291,23 @@ test.describe("weather card", () => {
     );
   });
 
+  // the drawn icons' raindrops have the class of the rain's text (#96)
+  test("a rainy row shows its probability beside a drawn icon", async ({ page }) => {
+    const sec = { type: "forecast", mode: "daily", days: 5, show: ["probability"] };
+    await mount(page, {
+      type: T,
+      entity: W,
+      sections: [sec, { ...sec, layout: "horizontal" }],
+    });
+    for (const rows of [card(page).locator(".frow"), card(page).locator(".fcol")]) {
+      const rainy = rows.filter({ has: page.locator(".ficon svg path.rain") });
+      expect(await rainy.count()).toBeGreaterThan(0);
+      for (const text of await rows.locator("> .rain").allTextContents())
+        expect(text).toMatch(/^\d+ %$/);
+      await expect(rainy.first().locator("> .rain")).toBeVisible();
+    }
+  });
+
   test("a forecast row matches the rules by its own condition, not by today's", async ({
     page,
   }) => {
@@ -530,5 +547,68 @@ test.describe("forecast days stamped at midnight UTC", () => {
       "Wed",
       "Thu",
     ]);
+  });
+});
+
+// the National Weather Service's periods, stamped with their real start: an evening's night at
+// 19:00 in New York is midnight UTC (#97)
+test.describe("twice-daily periods starting at midnight UTC", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("the evening's night is today's row, and the hero keeps its high and low", async ({
+    page,
+  }) => {
+    const time = new Date("2026-12-13T20:00:00-05:00"); // a Sunday
+    const at = (datetime: string, is_daytime: boolean, temperature: number) => ({
+      datetime,
+      is_daytime,
+      temperature,
+      condition: "cloudy",
+    });
+    const periods = [
+      at("2026-12-14T00:00:00+00:00", false, 46), // tonight
+      at("2026-12-14T11:00:00+00:00", true, 60),
+      at("2026-12-14T23:00:00+00:00", false, 48),
+      at("2026-12-15T11:00:00+00:00", true, 55),
+      at("2026-12-16T00:00:00+00:00", false, 27),
+    ];
+    await mount(page, { type: T, entity: W }, { time });
+    // hourly and twice-daily only, as NWS
+    await setState(page, W, undefined, { supported_features: 6 });
+    await page.evaluate((list) => {
+      const world = window.pc.world as unknown as {
+        forecast: (id: string, type: string) => unknown;
+      };
+      const orig = world.forecast.bind(world);
+      world.forecast = (id, type) => (type === "twice_daily" ? list : orig(id, type));
+    }, periods);
+    await mount(
+      page,
+      {
+        type: T,
+        entity: W,
+        sections: [
+          { type: "hero" },
+          { type: "forecast", mode: "daily", days: 3 },
+          { type: "trend", mode: "daily", days: 3, show: ["temperature"] },
+        ],
+      },
+      { time },
+    );
+    const rows = card(page).locator(".frow");
+    await expect(rows.locator(".fname")).toHaveText(["Today", "Mon", "Tue"]);
+    await expect(rows.locator(".range .lo")).toHaveText(["46°", "48°", "27°"]);
+    await expect(rows.locator(".range .hi")).toHaveText(["46°", "60°", "55°"]);
+    await expect(rows.nth(0)).toHaveClass(/today/);
+    await expect(card(page).locator(".whero")).toContainText("46° / 46°");
+    // the daily trend draws the days a day apart, each on its date
+    const dates = await card(page)
+      .locator(".trend")
+      .evaluate((el) => {
+        const { series } = (el as unknown as { _spec: { series: { pts: { t: number }[] }[] } })
+          ._spec;
+        return series[0].pts.map((p) => new Date(p.t).toDateString());
+      });
+    expect(dates).toEqual(["Sun Dec 13 2026", "Mon Dec 14 2026", "Tue Dec 15 2026"]);
   });
 });

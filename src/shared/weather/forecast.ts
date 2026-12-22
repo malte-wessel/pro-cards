@@ -94,6 +94,7 @@ export const periodsFrom = (
 };
 
 export interface Day {
+  // a day: the local midnight of its date (daysOf); an hour: its start
   t: number;
   condition: string | null;
   hi: number | null;
@@ -115,8 +116,21 @@ const dayOf = (e: ForecastEntry): Day => ({
   wind: num(e.wind_speed),
 });
 
+// the calendar day an entry of a `daily` forecast is for: a stamp at exactly midnight UTC names
+// that UTC date (integrations that work in UTC stamp their days so: in New York, Tuesday's 00:00Z
+// is still Monday evening), any other stamp the local date it falls on. Not for a twice-daily
+// forecast: its stamps are times (NWS starts a night at 19:00 in New York, which is 00:00Z)
+export const entryDate = (t: number): Date => {
+  const d = new Date(t);
+  return t % 86400e3 === 0
+    ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+    : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
 // the days of a daily forecast; a twice-daily forecast is collapsed per local date (high from
-// the day entry, low from the night entry, rain summed, probability the maximum)
+// the day entry, low from the night entry, rain summed, probability the maximum).
+// The one place that says which date an entry belongs to: a day's `t` is that date's local
+// midnight, whatever the stamp was
 export const daysOf = (
   fc: readonly ForecastEntry[] | null | undefined,
   type: "daily" | "twice_daily",
@@ -124,16 +138,18 @@ export const daysOf = (
 ): Day[] => {
   if (!fc) return [];
   const sorted = [...fc].sort((a, b) => timeOf(a) - timeOf(b));
-  if (type === "daily") return sorted.map(dayOf).slice(0, n);
-  const days = new Map<string, Day>();
+  if (type === "daily")
+    return sorted.map((e) => ({ ...dayOf(e), t: entryDate(timeOf(e)).getTime() })).slice(0, n);
+  const days = new Map<number, Day>();
   for (const e of sorted) {
     const d = dayOf(e);
-    const key = new Date(d.t).toDateString();
+    const key = new Date(d.t).setHours(0, 0, 0, 0);
     const cur = days.get(key);
     const day = e.is_daytime !== false;
     if (!cur) {
       days.set(key, {
         ...d,
+        t: key,
         hi: day ? d.hi : null,
         lo: day ? d.lo : (d.lo ?? d.hi),
       });
@@ -179,22 +195,13 @@ export const dailyRange = (days: readonly Day[]): { min: number; max: number } |
   return { min, max };
 };
 
-// the calendar day a daily forecast entry is for: a stamp at exactly midnight UTC names that UTC
-// date (integrations that work in UTC stamp their days so: in New York, Tuesday's 00:00Z is
-// still Monday evening), any other stamp the local date it falls on
-export const entryDate = (t: number): Date => {
-  const d = new Date(t);
-  return t % 86400e3 === 0
-    ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
-    : new Date(d.getFullYear(), d.getMonth(), d.getDate());
-};
-// whether a daily forecast entry is today's
-export const isTodayEntry = (t: number, now: number) =>
-  entryDate(t).toDateString() === new Date(now).toDateString();
+// whether a day (daysOf) is today
+export const isToday = (t: number, now: number) =>
+  new Date(t).toDateString() === new Date(now).toDateString();
 // today's day of a daily forecast: its first two days, as an integration pushes a new forecast
 // only when it updates, so for a while after midnight the first is still yesterday's
 export const todayOf = (
   fc: readonly ForecastEntry[] | null | undefined,
   type: "daily" | "twice_daily",
   now: number,
-): Day | null => daysOf(fc, type, 2).find((d) => isTodayEntry(d.t, now)) ?? null;
+): Day | null => daysOf(fc, type, 2).find((d) => isToday(d.t, now)) ?? null;
