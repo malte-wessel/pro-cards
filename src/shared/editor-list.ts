@@ -54,18 +54,24 @@ export abstract class ItemListSelector extends HTMLElement {
   _label = "";
   _helper = "";
   _drawn?: string;
-  // the field's name in the card's form (the sub-view opens `key`'s item), its selector's type
+  // Track desktop pointer activation at the host, outside the replaceable shadow-DOM button.
+  // Some desktop interactions replace the button between pointerdown and pointerup, which
+  // prevents the browser from synthesizing the button's normal mouseup/click sequence.
+  private _addPointerId?: number;
+  private _suppressAddClick = false;
+  private _pointerHandlersAttached = false;
+
   abstract _key: string;
   abstract _type: string;
-  // an item's form data from a value as the list holds it
+
   _toItem(x: unknown): Raw {
     return typeof x === "object" && x ? (x as Raw) : {};
   }
-  // an item's box: its title, a line of the rest, its icon; the add button's words
+
   abstract _lines(item: Raw): { title: string; detail: string };
   abstract _iconOf(item: Raw): HTMLElement;
   abstract _addLabel(): string;
-  // the selector's own options (`selector: { <type>: { … } }`)
+
   selector?: Record<string, Raw | undefined>;
   get _options(): Raw {
     return this.selector?.[this._type] ?? {};
@@ -75,18 +81,22 @@ export abstract class ItemListSelector extends HTMLElement {
     this._hass = h;
     if (!this._drawn) this._draw();
   }
+
   set value(v: unknown) {
     this._value = Array.isArray(v) ? (v as unknown[]).map((x) => this._toItem(x)) : [];
     this._draw();
   }
+
   get value() {
     return this._value;
   }
+
   set label(v: string) {
     this._label = v ?? "";
     this._drawn = undefined;
     this._draw();
   }
+
   set helper(v: string | undefined) {
     this._helper = v ?? "";
     this._drawn = undefined;
@@ -100,9 +110,11 @@ export abstract class ItemListSelector extends HTMLElement {
     );
     this._draw();
   }
+
   _L(key: string, vars?: Record<string, string>) {
     return t(this._hass, key as StringKey, vars);
   }
+
   _open(index: number) {
     this.dispatchEvent(
       new CustomEvent(EDIT_ITEM, {
@@ -112,6 +124,39 @@ export abstract class ItemListSelector extends HTMLElement {
       }),
     );
   }
+
+  // Pointer events bubble across the shadow boundary even if the button itself is replaced.
+  // Handle only mouse pointers here; touch and keyboard continue using the native click path.
+  private _onAddPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || event.pointerType !== "mouse") return;
+    const isAddButton = event.composedPath().some(
+      (node) => node instanceof HTMLButtonElement && node.classList.contains("new"),
+    );
+    if (isAddButton) this._addPointerId = event.pointerId;
+  };
+
+  private _onAddPointerUp = (event: PointerEvent) => {
+    if (this._addPointerId !== event.pointerId) return;
+    this._addPointerId = undefined;
+
+    const isAddButton = event.composedPath().some(
+      (node) => node instanceof HTMLButtonElement && node.classList.contains("new"),
+    );
+    if (!isAddButton) return;
+
+    // If the browser also synthesizes click, ignore that one so the editor opens only once.
+    this._suppressAddClick = true;
+    window.setTimeout(() => {
+      this._suppressAddClick = false;
+    }, 0);
+
+    this._open(this._value.length);
+  };
+
+  private _onAddPointerCancel = (event: PointerEvent) => {
+    if (this._addPointerId === event.pointerId) this._addPointerId = undefined;
+  };
+
   _button(path: string, label: string, onClick: () => void, disabled = false) {
     const b = document.createElement("button");
     b.type = "button";
@@ -125,22 +170,34 @@ export abstract class ItemListSelector extends HTMLElement {
 
   _draw() {
     if (!this._hass) return;
+
     const key = JSON.stringify([this._value, this._hass.locale?.language, this._options]);
     if (key === this._drawn) return;
     this._drawn = key;
+
+    // Install once on the custom-element host, not on the button that _draw replaces.
+    if (!this._pointerHandlersAttached) {
+      this.addEventListener("pointerdown", this._onAddPointerDown, true);
+      this.addEventListener("pointerup", this._onAddPointerUp, true);
+      this.addEventListener("pointercancel", this._onAddPointerCancel, true);
+      this._pointerHandlersAttached = true;
+    }
+
     const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${STYLE}</style>`;
-    // (no label of its own in a section that already names it: `hide_label`)
+
     if (this._label && !this._options.hide_label) {
       const l = document.createElement("div");
       l.className = "label";
       l.textContent = this._label;
       root.append(l);
     }
+
     const list = this._value;
     const items = document.createElement("div");
     items.className = "items";
     root.append(items);
+
     list.forEach((item, i) => {
       const row = document.createElement("div");
       row.className = "row";
@@ -156,6 +213,7 @@ export abstract class ItemListSelector extends HTMLElement {
         }
       });
       main.append(this._iconOf(item));
+
       const { title, detail } = this._lines(item);
       const texts = document.createElement("div");
       texts.className = "texts";
@@ -163,11 +221,13 @@ export abstract class ItemListSelector extends HTMLElement {
       texts.querySelector(".title")!.textContent = title;
       texts.querySelector(".sum")!.textContent = detail;
       main.append(texts);
+
       const move = (by: number) => {
         const next = list.slice();
         [next[i], next[i + by]] = [next[i + by], next[i]];
         this._send(next);
       };
+
       row.append(
         main,
         this._button(PATHS.up, this._L("editor.list.up"), () => move(-1), i === 0),
@@ -179,15 +239,23 @@ export abstract class ItemListSelector extends HTMLElement {
       );
       items.append(row);
     });
-    // a new item: its form opens on a draft, added by the first change that says something
+
+    // A new item: its form opens on a draft, added by the first change that says something.
     const add = document.createElement("div");
     add.className = "add";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "new";
     button.textContent = this._addLabel();
-    button.addEventListener("click", () => this._open(list.length));
+    button.addEventListener("click", () => {
+      if (this._suppressAddClick) {
+        this._suppressAddClick = false;
+        return;
+      }
+      this._open(this._value.length);
+    });
     add.append(button);
+
     const helper = document.createElement("div");
     helper.className = "helper";
     helper.textContent = this._helper;
@@ -195,7 +263,7 @@ export abstract class ItemListSelector extends HTMLElement {
   }
 }
 
-// a selector field of ours, defined once (ha-selector draws `ha-selector-<type>`)
+// A selector field of ours, defined once (ha-selector draws `ha-selector-<type>`).
 export const defineSelector = (type: string, cls: CustomElementConstructor) => {
   if (!customElements.get(`ha-selector-${type}`)) customElements.define(`ha-selector-${type}`, cls);
 };
