@@ -22,7 +22,7 @@ data:
 
 ## Block data
 
-Home Assistant keeps data with every block of a schedule (a temperature, a duration, a scene), set in the helper's settings, and shows it as the entity's attributes while the block runs. `data` names what the card shows: a key, or `{ key, unit, step, min, max, default }`. The first one is the value edit mode changes, by its `step` between `min` and `max`; a new block starts with its `default`.
+Home Assistant keeps data with every block of a schedule (a temperature, a duration, a scene), set in the helper's settings, and shows it as the entity's attributes while the block runs. `data` names what the card shows: a key, or `{ key, unit, step, min, max, default, rules }`. The first one is the value edit mode changes, by its `step` between `min` and `max`; a new block starts with its `default`. `rules` colours each block by its value (`state`, `above`, `below` and `color`, first match wins; blocks without a match keep the card's `color`).
 
 ::: live
 
@@ -109,17 +109,17 @@ Home Assistant's card editor has every option: the schedule, its name, icon and 
 
 ### Card options
 
-| Key                | Default               | Description                                                                                                   |
-| ------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `entity`           | –                     | The schedule helper (`schedule.…`). Required.                                                                 |
-| `name`             | the entity's          | The header's title. Template allowed.                                                                         |
-| `icon`             | the entity's          | The header's icon.                                                                                            |
-| `color`            | a schedule that is on | The blocks' colour: a colour name or any CSS colour.                                                          |
-| `data`             | –                     | The block data shown: keys, or `{ key, unit, step, min, max, default }`. Edit mode changes the first one.     |
-| `edit`             | `true`                | The pencil and a long press turn edit mode on (administrators, schedules made in the UI); `false`: view only. |
-| `snap`             | `15`                  | The minutes times snap to while editing: `5`, `10`, `15`, `30` or `60`.                                       |
-| `first_weekday`    | your profile's        | The first day shown: `monday` … `sunday`.                                                                     |
-| `title_tap_action` | `none`                | What a tap on the title does.                                                                                 |
+| Key                | Default               | Description                                                                                                                                             |
+| ------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`           | –                     | The schedule helper (`schedule.…`). Required.                                                                                                           |
+| `name`             | the entity's          | The header's title. Template allowed.                                                                                                                   |
+| `icon`             | the entity's          | The header's icon.                                                                                                                                      |
+| `color`            | a schedule that is on | The blocks' colour: a colour name or any CSS colour.                                                                                                    |
+| `data`             | –                     | The block data shown: keys, or `{ key, unit, step, min, max, default, rules }`. Edit mode changes the first one; `rules` colours blocks by their value. |
+| `edit`             | `true`                | The pencil and a long press turn edit mode on (administrators, schedules made in the UI); `false`: view only.                                           |
+| `snap`             | `15`                  | The minutes times snap to while editing: `5`, `10`, `15`, `30` or `60`.                                                                                 |
+| `first_weekday`    | your profile's        | The first day shown: `monday` … `sunday`.                                                                                                               |
+| `title_tap_action` | `none`                | What a tap on the title does.                                                                                                                           |
 
 ### Grid and Home Assistant options
 

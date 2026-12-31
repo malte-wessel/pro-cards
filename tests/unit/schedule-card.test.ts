@@ -56,8 +56,8 @@ describe("schedule-card-pro config", () => {
       edit: false,
     });
     expect(c.data).toEqual([
-      { key: "mode", unit: null, step: 1, min: null, max: null, default: null },
-      { key: "temperature", unit: "°C", step: 0.5, min: 5, max: 30, default: 21 },
+      { key: "mode", unit: null, step: 1, min: null, max: null, default: null, rules: [] },
+      { key: "temperature", unit: "°C", step: 0.5, min: 5, max: 30, default: 21, rules: [] },
     ]);
     expect(c).toMatchObject({ snap: 30, firstWeekday: 6, edit: false });
   });

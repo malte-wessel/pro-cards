@@ -35,6 +35,21 @@ describe("a schedule's lane", () => {
     expect(el.querySelectorAll(".sgrid")).toHaveLength(3);
     expect(el.querySelector<HTMLElement>(".snow")?.style.left).toBe("75.000%");
   });
+  it("sets --sb-color on blocks that specify a colour", () => {
+    const el = parse(
+      laneHtml(
+        [
+          { from: 0, to: 360, color: "var(--amber-color)" },
+          { from: 360, to: 720 },
+        ],
+        null,
+        false,
+      ),
+    );
+    const blocks = [...el.querySelectorAll<HTMLElement>(".sb")];
+    expect(blocks[0].style.getPropertyValue("--sb-color")).toBe("var(--amber-color)");
+    expect(blocks[1].style.getPropertyValue("--sb-color")).toBe("");
+  });
   it("leaves out the lines and the line at now when asked", () => {
     const el = parse(laneHtml([{ from: 0, to: 60 }], null, false, 120));
     expect(el.querySelectorAll(".sgrid, .snow")).toHaveLength(0);

@@ -11,6 +11,7 @@ import {
 import type { HomeAssistant } from "../ha.ts";
 import { t } from "../i18n.ts";
 import { stepDecimals } from "../util.ts";
+import type { Rule } from "../entity/config.ts";
 import { WEEKDAYS, type Block, type Change, type Weekday } from "./model.ts";
 
 // a data key the card shows (and the first one it edits)
@@ -21,6 +22,7 @@ export interface DataSpec {
   min: number | null;
   max: number | null;
   default: number | null;
+  rules?: readonly Rule[];
 }
 
 // the weekdays in the user's language, Monday first ("short": Mon, "narrow": M, "long": Monday)
