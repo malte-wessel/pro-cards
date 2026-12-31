@@ -8,7 +8,7 @@ import { cssColor, stateColorCss } from "../color.ts";
 import { tplOf } from "../entity/model.ts";
 import { secondaryEl } from "../entity/render/lead.ts";
 import { t } from "../i18n.ts";
-import { normalizeData } from "../schedule/data.ts";
+import { blockColor, normalizeData } from "../schedule/data.ts";
 import { aheadAxisHtml, dayAxisHtml, laneHtml } from "../schedule/lane.ts";
 import {
   aheadWindow,
@@ -81,8 +81,14 @@ const laneEl = (c: KindCtx, week: Week | null | undefined) => {
   if (week) {
     const { placed, now } = placedOf(week, c, w);
     const cur = now === null ? null : placed.find((p) => p.from <= now && now < p.to);
+    const specs = specsOf(c);
     blocks = laneHtml(
-      placed.map((p) => ({ from: p.from, to: p.to, cur: p === cur })),
+      placed.map((p) => ({
+        from: p.from,
+        to: p.to,
+        cur: p === cur,
+        color: blockColor(p.block, specs),
+      })),
       w === "edge" ? null : now,
       w !== "edge",
     );

@@ -1391,7 +1391,21 @@
               },
               "min": { "type": "number", "description": "The least the toolbar sets" },
               "max": { "type": "number", "description": "The most the toolbar sets" },
-              "default": { "type": "number", "description": "A new block's value" }
+              "default": { "type": "number", "description": "A new block's value" },
+              "rules": {
+                "type": "array",
+                "description": "Per-block colour rules evaluated against this key's value (first match wins)",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "state": { "type": ["string", "number", "boolean"] },
+                    "below": { "type": "number" },
+                    "above": { "type": "number" },
+                    "color": { "$ref": "defs.schema.json#/$defs/color" }
+                  },
+                  "additionalProperties": false
+                }
+              }
             },
             "required": ["key"],
             "additionalProperties": false

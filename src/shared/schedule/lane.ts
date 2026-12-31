@@ -11,6 +11,7 @@ export interface LaneBlock {
   from: number;
   to: number;
   cur?: boolean;
+  color?: string;
 }
 
 // a position along the lane, in % of its span
@@ -29,7 +30,7 @@ export const laneHtml = (
   blocks
     .map(
       (b) =>
-        `<i class="sb${b.cur ? " cur" : ""}" style="left:${pct(b.from, span)};width:${pct(b.to - b.from, span)}"></i>`,
+        `<i class="sb${b.cur ? " cur" : ""}" style="left:${pct(b.from, span)};width:${pct(b.to - b.from, span)}${b.color ? `;--sb-color:${b.color}` : ""}"></i>`,
     )
     .join("") +
   (now === null ? "" : `<i class="snow" style="left:${pct(now, span)}"></i>`);

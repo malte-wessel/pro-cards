@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Schedule per-block colours**: `data` entries on `schedule-card-pro`, `poster-card-pro` and `tile-card-pro` (`kind: schedule`) accept `rules` (`{ state | above | below, color }`) to colour individual schedule blocks by their data value.
+
 ## 3.4.0 – Flow colours
 
 _2026-12-22_

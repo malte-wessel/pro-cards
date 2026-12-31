@@ -4,6 +4,7 @@
 import type { HomeAssistant } from "../shared/ha.ts";
 import { t } from "../shared/i18n.ts";
 import type { EBlock } from "../shared/schedule/edit.ts";
+import { blockColor } from "../shared/schedule/data.ts";
 import { dayAxisHtml, laneHtml, pct } from "../shared/schedule/lane.ts";
 import type { Block } from "../shared/schedule/model.ts";
 import { dataText, rangeText, type DataSpec } from "../shared/schedule/text.ts";
@@ -81,7 +82,7 @@ const viewRow = (v: WeekView, d: number) => {
   const ph =
     v.loading && isToday ? `<span class="sph">${esc(t(v.hass, "common.loading"))}</span>` : "";
   return `<div class="wrow"><span class="sdn">${dayKey(v.names[d], isToday)}</span><div class="slane" data-day="${d}" role="img" aria-label="${esc(label)}">${laneHtml(
-    blocks.map((b) => ({ from: b.from, to: b.to, cur: b === cur })),
+    blocks.map((b) => ({ from: b.from, to: b.to, cur: b === cur, color: blockColor(b, v.specs) })),
     isToday ? v.now : null,
     true,
   )}${ph}</div></div>`;
@@ -96,7 +97,8 @@ const editRow = (v: WeekView, e: EditView, d: number) => {
   html += laneHtml([], null, true);
   for (const b of blocks) {
     const on = e.sel.has(b.id);
-    html += `<button class="sb${on ? " sel" : ""}" data-id="${b.id}" data-day="${d}" style="left:${pct(b.from)};width:${pct(b.to - b.from)}" aria-pressed="${on}" aria-label="${esc(blockLabel(v.hass, b, name.long, v.specs))}">${blockInner(v, e, b)}</button>`;
+    const color = blockColor(b, v.specs);
+    html += `<button class="sb${on ? " sel" : ""}" data-id="${b.id}" data-day="${d}" style="left:${pct(b.from)};width:${pct(b.to - b.from)}${color ? `;--sb-color:${color}` : ""}" aria-pressed="${on}" aria-label="${esc(blockLabel(v.hass, b, name.long, v.specs))}">${blockInner(v, e, b)}</button>`;
   }
   if (!e.dragging)
     for (const b of blocks)

@@ -1,7 +1,12 @@
 // A schedule's block data (`data`): checked with the card's name in its errors, and its first
 // entry as the visual editors' fields, written back as the shortest YAML.
 import { describe, it, expect } from "vitest";
-import { dataFromForm, dataToForm, normalizeData } from "../../../../src/shared/schedule/data.ts";
+import {
+  blockColor,
+  dataFromForm,
+  dataToForm,
+  normalizeData,
+} from "../../../../src/shared/schedule/data.ts";
 
 describe("a schedule's block data", () => {
   it("takes keys alone or with a unit, a step, bounds and a default", () => {
@@ -24,6 +29,9 @@ describe("a schedule's block data", () => {
       "data[0].step is more than 0",
     );
     expect(() => normalizeData([{ key: "t", colour: "red" }], "x")).toThrow(/not colour/);
+    expect(() => normalizeData([{ key: "t", rules: "red" }], "x")).toThrow(
+      /data\[0\]\.rules is a list/,
+    );
   });
   it("shows the first entry as the form's fields, and writes back only what changed", () => {
     const c = { data: [{ key: "temperature", unit: "°C", step: "0.5" }, "mode"] };
@@ -38,5 +46,48 @@ describe("a schedule's block data", () => {
     // a key alone is written as the key; no key: the entry goes
     expect(dataFromForm({ data_key: "duration" }, {})).toEqual(["duration"]);
     expect(dataFromForm({ data_key: "" }, { data: ["mode"] })).toBeUndefined();
+    const withRules = {
+      data: [{ key: "mode", rules: [{ state: "Comfort", color: "deep-orange" }] }],
+    };
+    expect(dataFromForm(dataToForm(withRules), withRules)).toEqual(withRules.data);
+  });
+  it("resolves per-block colours from data rules (state and numeric thresholds)", () => {
+    const specs = normalizeData(
+      [
+        {
+          key: "mode",
+          rules: [
+            { state: "Comfort", color: "deep-orange" },
+            { state: "ECO", color: "amber" },
+          ],
+        },
+        {
+          key: "temperature",
+          unit: "°C",
+          rules: [
+            { above: 19.5, color: "red" },
+            { above: 16.5, color: "orange" },
+            { below: 16.5, color: "blue" },
+          ],
+        },
+      ],
+      "schedule-card-pro",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { mode: "Comfort" } }, specs)).toBe(
+      "var(--deep-orange-color)",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { mode: "ECO" } }, specs)).toBe(
+      "var(--amber-color)",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { temperature: 21 } }, specs)).toBe(
+      "var(--red-color)",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { temperature: 17 } }, specs)).toBe(
+      "var(--orange-color)",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { temperature: 15 } }, specs)).toBe(
+      "var(--blue-color)",
+    );
+    expect(blockColor({ from: 0, to: 60, data: { mode: "Other" } }, specs)).toBeUndefined();
   });
 });
